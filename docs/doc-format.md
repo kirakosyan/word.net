@@ -36,11 +36,19 @@ shading and advanced properties are outside the semantic model.
 `Doc.Formatting` reports this on every import. Unknown properties receive additional
 grouped diagnostics. Output reports loss of code semantics and interactive hyperlinks.
 
+Development source reads automatically referenced footnotes and endnotes, preserving
+their body anchors, paragraphs and supported run formatting in PDF and editable DOCX.
+The reader uses consecutive decimal numbering per note type and reports
+`Doc.NoteNumbering`. Custom reference symbols and hidden or field-contained
+references are rejected. The input indexes follow
+[MS-DOC footnotes](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-doc/f7e96a05-aad7-4acb-a06d-bfa430ac1fcc).
+
 Nested tables fail explicitly. Invalid merges or content in continuation cells fail
 instead of dropping content. Dense row formatting that exceeds a DOC formatting page
 fails explicitly. Hidden text is omitted with a diagnostic; field display text is
-retained while instructions are omitted. Headers, footers, notes, comments, OLE objects
-and revisions are not preserved. Encryption is rejected. Binary output currently
+retained for unsupported field instructions. Supported default, first and even
+header/footer stories are imported by section. Comments, text-box stories, OLE objects
+and revision history remain outside the binary profile. Encryption is rejected. Binary output currently
 diagnoses loss of image alternative text, custom label styling and unsupported effects.
 
 The parser validates range order, page bounds, record sizes, style references/cycles,

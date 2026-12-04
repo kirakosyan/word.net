@@ -36,7 +36,7 @@ internal static class FidelityChecks
         var tables = model.Tables.ToArray();
         if (format is not (DocumentFormat.Docx or DocumentFormat.Dotx) && tables.Any(table => table.UsesDefaultStyle))
             context.Loss("Docx.TableStyleDefault", "Implicit default table styles are retained in DOCX, but their rendered behavior differs between reference applications.");
-        if (format is not (DocumentFormat.Docx or DocumentFormat.Dotx) && tables.Any(table => table.EffectiveBackgroundTheme != null))
+        if (format is not (DocumentFormat.Docx or DocumentFormat.Dotx or DocumentFormat.Pdf) && tables.Any(table => table.EffectiveBackgroundTheme != null))
             context.Loss("Table.StyleThemeColor", "Static output paints the resolved whole-table theme color. Desktop Word omitted this fill in the measured controls.");
         if (format is not (DocumentFormat.Docx or DocumentFormat.Dotx) && tables.Any(table => table.Style?.EffectiveRegionThemes.Count > 0))
             context.Loss("Table.StyleThemeColor", "Conditional theme fills are retained in DOCX, but their rendered color differs between reference applications.");
@@ -52,7 +52,7 @@ internal static class FidelityChecks
             context.Loss("Table.StyleBandDefault", "Omitted band sizes use the OOXML default of one, while Microsoft documents a different Word default.");
         if (format is not (DocumentFormat.Docx or DocumentFormat.Dotx) && tables.Any(table => table.HasUnqualifiedBandSize))
             context.Loss("Table.StyleBandSize", "Explicit non-unit table-style band sizes are retained in DOCX but their rendered appearance is not independently qualified.");
-        if (format is DocumentFormat.Pdf or DocumentFormat.Xps && tables.Any(table => table.EffectiveBackground != null && table.EffectiveBackgroundTheme == null))
+        if (format == DocumentFormat.Xps && tables.Any(table => table.EffectiveBackground != null && table.EffectiveBackgroundTheme == null))
             context.Loss("Table.WholeShading", "Static output paints an explicit whole-table fill that desktop Word omitted in the measured controls.");
         if (format is not (DocumentFormat.Docx or DocumentFormat.Dotx) && tables.Any(table => table.Style != null))
         {

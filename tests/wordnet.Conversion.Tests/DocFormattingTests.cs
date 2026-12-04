@@ -181,6 +181,34 @@ public sealed class DocFormattingTests
         Assert.Throws<InvalidDataException>(() => Convert(corrupt, DocumentFormat.Doc, DocumentFormat.Docx));
     }
 
+    [Theory]
+    [InlineData("range count")]
+    [InlineData("end point")]
+    [InlineData("duplicate anchor")]
+    [InlineData("custom symbol")]
+    public void UnsupportedOrInconsistentBinaryNoteIndexesLeaveDestinationUntouched(string fault)
+    {
+        byte[] source = EditStreams(Fixture("apache-poi/footnote.doc"), (word, table) =>
+        {
+            const int references = 154 + 2 * 8;
+            const int ranges = references + 8;
+            int anchorIndex = BitConverter.ToInt32(word, references);
+            int rangeIndex = BitConverter.ToInt32(word, ranges);
+            if (fault == "range count") word[ranges + 4] = 8;
+            if (fault == "end point") table[rangeIndex + 4]--;
+            if (fault == "duplicate anchor") table[BitConverter.ToInt32(word, 154 + 46 * 8)] = table[anchorIndex];
+            if (fault == "custom symbol") table[anchorIndex + 8] = 0;
+        });
+        using var input = new MemoryStream(source);
+        using var output = new MemoryStream();
+        output.WriteByte(42);
+        void Run() => converter.Convert(input, output, DocumentFormat.Doc, DocumentFormat.Pdf,
+            new ConversionOptions(FidelityMode.BestEffort), TestContext.Current.CancellationToken);
+        if (fault == "custom symbol") Assert.StartsWith("Doc.NoteReference:", Assert.Throws<NotSupportedException>(Run).Message, StringComparison.Ordinal);
+        else Assert.StartsWith("Doc.Notes:", Assert.Throws<InvalidDataException>(Run).Message, StringComparison.Ordinal);
+        Assert.Equal(new byte[] { 42 }, output.ToArray());
+    }
+
     private static int FirstCharacterProperties(byte[] word, byte[] table)
     {
         int bte = BitConverter.ToInt32(word, 154 + 12 * 8), size = BitConverter.ToInt32(word, 158 + 12 * 8);

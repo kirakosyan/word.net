@@ -15,7 +15,7 @@ public sealed partial class DocxTableBorderTests
     private static readonly string[] ShadingMarker = { "background-color:#FFF3C0" };
 
     [Fact]
-    public void DirectTableShadingRemainsEditableAndFillsSimpleCells()
+    public void DirectTableShadingRemainsEditableAndPdfLeavesCellInteriorsClear()
     {
         byte[] source = Input(shading: Shading); Schema(source);
         using var input = new MemoryStream(source);
@@ -26,7 +26,7 @@ public sealed partial class DocxTableBorderTests
         Assert.Equal("FFF3C0", (string?)table.Element(W + "tblPr")!.Element(W + "shd")!.Attribute(W + "fill"));
         Assert.Empty(table.Descendants(W + "tcPr").Elements(W + "shd"));
         using PdfDocument pdf = PdfDocument.Open(Convert(source, DocumentFormat.Pdf));
-        Assert.Equal(4, pdf.GetPage(1).Paths.Count(IsReferenceFill)); Assert.Equal("ABCD", pdf.GetPage(1).Text);
+        Assert.DoesNotContain(pdf.GetPage(1).Paths, IsReferenceFill); Assert.Equal("ABCD", pdf.GetPage(1).Text);
         string html = Encoding.UTF8.GetString(Convert(source, DocumentFormat.Html));
         Assert.Equal(4, html.Split(ShadingMarker, StringSplitOptions.None).Length - 1);
         var colors = Part(Convert(source, DocumentFormat.Odt), "content.xml").Descendants().Attributes()
@@ -49,7 +49,9 @@ public sealed partial class DocxTableBorderTests
         using PdfDocument actual = PdfDocument.Open(Convert(source, DocumentFormat.Pdf));
         Assert.DoesNotContain(reference.GetPage(1).Paths, IsReferenceFill);
         Assert.Contains(control.GetPage(1).Paths, IsReferenceFill);
-        Assert.Contains(actual.GetPage(1).Paths, IsReferenceFill);
+        Assert.DoesNotContain(actual.GetPage(1).Paths, IsReferenceFill);
+        using PdfDocument actualCell = PdfDocument.Open(Convert(cellSource, DocumentFormat.Pdf));
+        Assert.Contains(actualCell.GetPage(1).Paths, IsReferenceFill);
         Assert.Equal("ABCD", reference.GetPage(1).Text.Replace("\n", ""));
         Assert.Equal("ABCD", control.GetPage(1).Text.Replace("\n", ""));
         Assert.Equal("ABCD", actual.GetPage(1).Text.Replace("\n", ""));
@@ -132,7 +134,7 @@ public sealed partial class DocxTableBorderTests
         byte[] word = saved.ToArray(); Schema(word); Assert.Equal(3, Part(word, "word/document.xml").Descendants(W + "tr").Count());
         using var output = new MemoryStream(); document.Save(output, DocumentFormat.Pdf, cancellationToken: TestContext.Current.CancellationToken);
         using PdfDocument pdf = PdfDocument.Open(output.ToArray()); Assert.Equal("ABABAB", pdf.GetPage(1).Text);
-        Assert.Equal(6, pdf.GetPage(1).Paths.Count(IsReferenceFill));
+        Assert.DoesNotContain(pdf.GetPage(1).Paths, IsReferenceFill);
     }
 
     [Theory]
@@ -149,7 +151,7 @@ public sealed partial class DocxTableBorderTests
             + "<w:tblGrid><w:gridCol w:w='2400'/><w:gridCol w:w='2400'/></w:tblGrid>" + header + rows + "</w:tbl>";
         using var input = new MemoryStream(TestDocuments.Docx(TestDocuments.Body(table + section))); using var output = new MemoryStream();
         output.WriteByte(42); output.Position = 0;
-        Assert.Contains("Table.WholeShading", Assert.Throws<NotSupportedException>(() => new WordConverter().Convert(input, output,
+        Assert.Contains(diagnostic, Assert.Throws<NotSupportedException>(() => new WordConverter().Convert(input, output,
             DocumentFormat.Docx, DocumentFormat.Pdf, new ConversionOptions(FidelityMode.Strict), TestContext.Current.CancellationToken)).Message, StringComparison.Ordinal);
         Assert.Equal(new byte[] { 42 }, output.ToArray());
         input.Position = 0;

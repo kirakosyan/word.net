@@ -95,7 +95,7 @@ public sealed partial class DocxTableBorderTests
         byte[] explicitFill = WholeTableFill("w:fill='" + expectedRgb + "'", inherited);
         using PdfDocument expected = PdfDocument.Open(Convert(explicitFill, DocumentFormat.Pdf));
         using PdfDocument actual = PdfDocument.Open(Convert(saved, DocumentFormat.Pdf));
-        Assert.True(PdfFill(expected, expectedRgb)); Assert.True(PdfFill(actual, expectedRgb));
+        Assert.False(PdfFill(expected, expectedRgb)); Assert.False(PdfFill(actual, expectedRgb));
         Assert.Equal(expected.GetPage(1).Letters.Select(l => (l.Value, l.StartBaseLine)),
             actual.GetPage(1).Letters.Select(l => (l.Value, l.StartBaseLine)));
         Assert.Contains(Part(Convert(saved, DocumentFormat.Xps), "Documents/1/Pages/1.fpage").Descendants(),
@@ -112,7 +112,9 @@ public sealed partial class DocxTableBorderTests
             theme.Descendants(DrawingTheme + "accent1").Single().Element(DrawingTheme + "srgbClr")!.SetAttributeValue("val", "119955"));
         Schema(edited);
         using PdfDocument actual = PdfDocument.Open(Convert(edited, DocumentFormat.Pdf));
-        Assert.True(PdfFill(actual, "119955")); Assert.False(PdfFill(actual, "FF0000"));
+        Assert.False(PdfFill(actual, "119955")); Assert.False(PdfFill(actual, "FF0000"));
+        Assert.Contains(Part(Convert(edited, DocumentFormat.Xps), "Documents/1/Pages/1.fpage").Descendants(),
+            element => (string?)element.Attribute("Fill") == "#FF119955");
         Assert.Contains("LeftRight", actual.GetPage(1).Text, StringComparison.Ordinal);
         Assert.Equal("FF0000", (string?)Part(edited, inherited ? "word/styles.xml" : "word/document.xml")
             .Descendants(W + "shd").Single().Attribute(W + "fill"));
@@ -127,9 +129,8 @@ public sealed partial class DocxTableBorderTests
         XDocument styles = Part(saved, "word/styles.xml");
         Assert.Equal(2, styles.Descendants(W + "shd").Count());
         Assert.Single(styles.Descendants(W + "shd").Attributes(W + "themeFill"));
-        Assert.Contains("Table.WholeShading", Assert.Throws<NotSupportedException>(() => Convert(saved, DocumentFormat.Pdf, FidelityMode.Strict)).Message, StringComparison.Ordinal);
-        using PdfDocument pdf = PdfDocument.Open(Convert(saved, DocumentFormat.Pdf));
-        Assert.True(PdfFill(pdf, "AABBCC")); Assert.False(PdfFill(pdf, "2266CC"));
+        using PdfDocument pdf = PdfDocument.Open(Convert(saved, DocumentFormat.Pdf, FidelityMode.Strict));
+        Assert.False(PdfFill(pdf, "AABBCC")); Assert.False(PdfFill(pdf, "2266CC"));
     }
 
     [Theory]
@@ -153,14 +154,16 @@ public sealed partial class DocxTableBorderTests
     [InlineData(false, false)]
     [InlineData(true, true)]
     [InlineData(true, false)]
-    public void StrictStaticOutputRejectsAnEffectiveWholeTableFillBeforeWriting(bool inherited, bool themed)
+    public void StrictPdfOmitsWholeTableFillWhileXpsRejectsIt(bool inherited, bool themed)
     {
         byte[] source = WholeTableFill(themed ? "w:themeFill='accent1'" : "w:fill='2266CC'", inherited);
         using var input = new MemoryStream(source); using var output = new MemoryStream();
         output.WriteByte(42); output.Position = 0;
         Assert.Contains(themed ? "Table.StyleThemeColor" : "Table.WholeShading", Assert.Throws<NotSupportedException>(() => new WordConverter().Convert(input, output,
-            DocumentFormat.Docx, DocumentFormat.Pdf, new ConversionOptions(FidelityMode.Strict), TestContext.Current.CancellationToken)).Message, StringComparison.Ordinal);
+            DocumentFormat.Docx, DocumentFormat.Xps, new ConversionOptions(FidelityMode.Strict), TestContext.Current.CancellationToken)).Message, StringComparison.Ordinal);
         Assert.Equal(new byte[] { 42 }, output.ToArray());
+        using PdfDocument pdf = PdfDocument.Open(Convert(source, DocumentFormat.Pdf, FidelityMode.Strict));
+        Assert.False(PdfFill(pdf, "2266CC"));
     }
 
     [Theory]

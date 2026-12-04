@@ -47,17 +47,26 @@ internal static partial class DocFormat
         Dictionary<int, ListItem[]> lists = ReadLists(word, table, context);
         List<(int End, PageSettings Settings)> sections = ReadSections(word, table, text, context);
         context.Loss("Doc.Formatting", "DOC import retains the documented text, section and table profile; unsupported Word formatting is not retained.");
-        DocumentModel model = ReadContent(text, 0, pieces, paragraphRuns, characterRuns, properties, lists, sections, context, terminalParagraph);
+        var notes = new Dictionary<int, DocumentNote>();
+        ReadNotes(false, notes, allText, word, table, pieces, paragraphRuns, characterRuns, properties, lists, context);
+        ReadNotes(true, notes, allText, word, table, pieces, paragraphRuns, characterRuns, properties, lists, context);
+        DocumentModel model = ReadContent(text, 0, pieces, paragraphRuns, characterRuns, properties, lists, sections, context, terminalParagraph, notes);
+        if (notes.Count != 0)
+        {
+            model.Notes.AddRange(notes.OrderBy(pair => pair.Key).Select(pair => pair.Value));
+            context.Loss("Doc.NoteNumbering", "Binary Word notes use consecutive decimal numbering for each note type.");
+        }
         ReadHeaders(allText, word, table, pieces, paragraphRuns, characterRuns, properties, lists, sections, context);
         ReadMetadata(root, model, context);
-        if (Enumerable.Range(1, 7).Any(i => i != 2 && I32(word, 76 + i * 4) != 0))
-            context.Loss("Doc.OtherStories", "Notes, comments and textboxes outside the header/footer profile are not imported.");
+        if (Enumerable.Range(3, 5).Any(i => i != 5 && I32(word, 76 + i * 4) != 0))
+            context.Loss("Doc.OtherStories", "Comments, text boxes and other unsupported stories are not imported.");
         return model;
     }
 
     private static DocumentModel ReadContent(string text, int cpBase, List<TextPiece> pieces,
         List<PropertyRun> paragraphRuns, List<PropertyRun> characterRuns, PropertyReader properties,
-        Dictionary<int, ListItem[]> lists, List<(int End, PageSettings Settings)> sections, ConversionContext context, int? terminalParagraph = null)
+        Dictionary<int, ListItem[]> lists, List<(int End, PageSettings Settings)> sections, ConversionContext context, int? terminalParagraph = null,
+        Dictionary<int, DocumentNote>? notes = null)
     {
         int sectionIndex = 0;
         var model = new DocumentModel();
@@ -128,7 +137,7 @@ internal static partial class DocFormat
                         if (horizontal == 1)
                         {
                             if (!horizontalStart || merged.Count == 0) throw new InvalidDataException("Doc.TableMerge: Horizontal continuation has no preceding start.");
-                            if (row[c].Paragraphs.Any(p => p.Runs.Any(run => run.Image != null || run.Text.Length != 0)))
+                            if (row[c].Paragraphs.Any(p => p.Runs.Any(run => run.Image != null || run.Note != null || run.FieldInstruction != null || run.Text.Length != 0)))
                                 throw new NotSupportedException("Doc.TableMergeContent: Content in a horizontal continuation cell cannot be discarded.");
                             TableCell first = merged[merged.Count - 1];
                             first.CellWidth = (first.CellWidth ?? 0) + (row[c].CellWidth ?? 0);
@@ -180,6 +189,20 @@ internal static partial class DocFormat
                     next = Math.Min(next, cp + characters);
                 }
                 Properties character = properties.Character(paragraphStyle, chpx?.Data ?? Array.Empty<byte>(), piece.Properties);
+                if (notes != null && notes.Count != 0)
+                {
+                    int marker = text.IndexOf('\u0002', cp, next - cp);
+                    if (marker == cp && notes.TryGetValue(cp, out DocumentNote? note))
+                    {
+                        if (!character.Special || character.Hidden || fields.Count != 0)
+                            throw new NotSupportedException("Doc.NoteReference: Hidden, non-special or field-contained note references are unsupported.");
+                        fields.AddRun(paragraph, new TextRun(context, "", character.Bold, character.Italic, fontSize: character.FontSize, color: character.Color, note: note));
+                        cp++;
+                        continue;
+                    }
+                    if (marker > cp) next = marker;
+                    else if (marker == cp) next = cp + 1;
+                }
                 string raw = text.Substring(cp, next - cp);
                 if (raw.Contains('\u0001') && character.Special && character.PictureOffset.HasValue && !character.BinaryData && !character.Hidden && !fields.InInstruction)
                 {

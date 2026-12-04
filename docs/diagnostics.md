@@ -67,12 +67,10 @@ reports unqualified rendering that relies on inherited conditional regions.
 documented limit use `Docx.TableStyleData`.
 `Table.StyleThemeColor` reports an effective conditional theme-fill reference in
 non-DOCX output because the independent renderer uses its stored fallback instead.
-Development source also reports `Table.StyleThemeColor` on static output when
-the managed exporter paints an effective whole-table theme fill. The desktop
-Word controls omitted that fill. `Table.WholeShading` reports the same
-difference for an effective explicit whole-table fill in PDF or XPS. An explicit
-child override of an inherited theme uses that diagnostic. Resolved clear
-direct cell fills can render in Strict. Unresolved references and unsupported
+In development source, PDF follows Word's zero-spacing table behavior for
+direct and inherited whole-table fills. XPS still reports `Table.StyleThemeColor`
+or `Table.WholeShading` for the corresponding themed or explicit table fill.
+Resolved clear direct cell fills can render in Strict. Unresolved references and unsupported
 transforms retain `Docx.ThemeColor`.
 `Table.StyleBorderConflict` reports unqualified non-DOCX rendering of conditional
 interior edges, competing whole-table or direct-cell borders, or overlapping
@@ -606,7 +604,8 @@ conversion diagnostics.
 | `Doc.ListLabel` | Loss | Custom list labels become decimal numbers or round bullets. |
 | `Doc.MetadataCodePage` | Loss | An unsupported Title/Author metadata code page is not retained. |
 | `Doc.MetadataType` | Loss | An unsupported Title/Author property type is not retained. |
-| `Doc.OtherStories` | Loss | Notes, comments and textboxes outside the header/footer profile are not imported. |
+| `Doc.NoteNumbering` | Loss | Binary Word notes use consecutive decimal numbering for each note type. |
+| `Doc.OtherStories` | Loss | Comments, text boxes and other unsupported stories are not imported. |
 | `Doc.PageBreak` | Loss | Explicit page breaks become line breaks. |
 | `Doc.PictureRecord` | Loss | Unsupported picture shape records are not retained. |
 | `Doc.PieceProperties` | Loss | Some piece-level formatting properties are not retained. |

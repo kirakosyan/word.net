@@ -166,7 +166,7 @@ public sealed class P1LayoutTests
         string body = P("Body").Replace("</w:r>", "<w:footnoteReference w:id='1'/></w:r>");
         byte[] input = TestDocuments.Docx(TestDocuments.Body(body + Page), "<Relationship Id='notes' Type='" + TestDocuments.R + "/footnotes' Target='footnotes.xml'/>", extra: new KeyValuePair<string, string>("word/footnotes.xml", notes));
         byte[] bytes = Export(input); using var pdf = PdfDocument.Open(bytes);
-        Assert.Equal(5, pdf.NumberOfPages); // 40% area, 13 lines/page at 10 pt.
+        Assert.Equal(2, pdf.NumberOfPages);
         Assert.Contains("Body1", pdf.GetPage(1).Text, StringComparison.Ordinal);
         Assert.Contains("1 Note 00", pdf.GetPage(1).Text, StringComparison.Ordinal); Assert.DoesNotContain("1  Note", pdf.GetPage(1).Text, StringComparison.Ordinal);
         string all = string.Concat(pdf.GetPages().Select(p => p.Text));
