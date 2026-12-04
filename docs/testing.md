@@ -1,5 +1,11 @@
 # Conversion tests and qualification
 
+`WordPdfRegressionTests` runs offline in the conversion suite. PdfPig reads the
+exported pages, glyph coordinates and complete sequences of table rows and note
+lines. The tests also verify binary DOC note anchors with an independent Open XML
+reader. The [fixtures and measurements](../tests/wordnet.Conversion.Tests/Fixtures/PdfLayout/README.md)
+describe the desktop Word reference and the paragraph-default contrast.
+
 The [1.6.2 comparison and workflow controls](fidelity-1.6.2.md) record source,
 NuGet and independent-reader results for roadmap #138 phase 0. Focused tests
 combine Word-derived placeholders with fragment copying and retained or decided

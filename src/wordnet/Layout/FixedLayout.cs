@@ -282,6 +282,14 @@ internal static partial class FixedLayout
         var prepared = new Dictionary<ParagraphBlock, List<Line>>();
         var preparedOrigins = new Dictionary<ParagraphBlock, (int Page, double Y, double Left, double Width, bool Anchored, ListCounter Counter)>();
         var pageNotes = new Dictionary<FixedPage, List<Line>>();
+        // The ordinary Word PDF separator occupies one default 11-point body line.
+        // The reference exports place the rule halfway through that line.
+        double noteSeparatorHeight = 12;
+        if (context.Destination == DocumentFormat.Pdf && model.Notes.Any(note => !note.Endnote))
+        {
+            int face = resolver.Resolve(new TextRun(""), false);
+            noteSeparatorHeight = 11 * (kerning[face].Ascent + kerning[face].Descent) / (double)kerning[face].UnitsPerEm;
+        }
         var assignedNotes = new HashSet<DocumentNote>();
         var pendingNotes = new Queue<Line>();
         for (int blockIndex = 0; blockIndex < model.Blocks.Count; blockIndex++)
@@ -416,13 +424,20 @@ internal static partial class FixedLayout
             else if (block is TableBlock table)
             {
                 RenderTable(table);
-                if (!table.PlainDocxGeometry || context.Typography.Enabled
+                if (!table.PlainDocxGeometry || context.Typography.Enabled || table.HasHeaderRow && context.Destination != DocumentFormat.Pdf
                     || table.PlainDocxUniformBorderWidth.HasValue && !UniformPlainBorder(table)) y += 6;
             }
         }
         foreach (DocumentNote note in model.Notes.Where(n => n.Endnote))
             foreach (Line line in NoteLines(note)) { NewPageIfNeeded(line.Height); Place(line, y); y += line.Height; }
-        while (pendingNotes.Count > 0) AddPage();
+        // Once body flow is complete, a continuation need not leave room for more body text.
+        // Use the occupied extent (including table spacing) before allocating another page.
+        while (pendingNotes.Count > 0)
+        {
+            if (sourceSettings.Columns == 1 && !hasAnchors && !pages[pages.Count - 1].ParityBlank)
+                DrainNotes(bodyComplete: true);
+            if (pendingNotes.Count > 0) AddPage();
+        }
         if (model.FinalSection != null && !ReferenceEquals(previousSection, model.FinalSection) && model.Blocks.Count > 0)
         {
             PageSettings next = model.FinalSection; next.Validate();
@@ -480,7 +495,7 @@ internal static partial class FixedLayout
         {
             FixedPage page = pair.Key;
             double top = page.Settings.Height - page.Settings.Bottom - pair.Value.Sum(l => l.Height);
-            page.Shapes.Add(new FixedShape(page.SourceSettings.Left, top - 6, Math.Min(72, page.Settings.Width - page.SourceSettings.Left - page.SourceSettings.Right), 0, "000000", 0.5));
+            page.Shapes.Add(new FixedShape(page.SourceSettings.Left, top - noteSeparatorHeight / 2, Math.Min(72, page.Settings.Width - page.SourceSettings.Left - page.SourceSettings.Right), 0, "000000", 0.5));
             foreach (Line line in pair.Value)
             {
                 foreach (PositionedText item in line.Items) page.Text.Add(item.At(item.X, top + line.Ascent + item.Y));
@@ -619,7 +634,7 @@ internal static partial class FixedLayout
                     .Select(i => i.Field!.Note!).Distinct().Where(n => !assignedNotes.Contains(n)).ToArray();
                 if (groupNotes.Length != 0)
                 {
-                    double noteHeight = Math.Min(pageHeight * .4, groupNotes.SelectMany(NoteLines).Sum(l => l.Height)) + 12;
+                    double noteHeight = Math.Min(pageHeight * .4, groupNotes.SelectMany(NoteLines).Sum(l => l.Height)) + noteSeparatorHeight;
                     capacity = Math.Min(capacity, pageHeight - (r >= table.HeaderRowCount ? headerHeight : 0) - noteHeight);
                 }
                 if (height <= capacity) ReserveNotes(reservation, height, () => TablePage(r >= table.HeaderRowCount));
@@ -794,7 +809,7 @@ internal static partial class FixedLayout
                 {
                     double width = fixedGrid && cell.CellWidth.HasValue
                         ? cell.CellWidth.Value : edges[column + cell.ColumnSpan] - edges[column];
-                    CellPadding padding = CellMargins(cell);
+                    CellPadding padding = CellMargins(cell, table);
                     if (plainBorder && borderWidth > 0)
                     {
                         padding = padding.Copy();
@@ -828,7 +843,8 @@ internal static partial class FixedLayout
                             using var cellLocation = context.At(paragraph.Location);
                             if (paragraph.Layout.Before is double before && before > 0) preparedCell.Lines.Add(new Line { Descent = before });
                             preparedCell.Lines.AddRange(Lines(paragraph, left + padding.Left, width - padding.Left - padding.Right,
-                                paragraph.HeadingLevel > 0 ? 26 - paragraph.HeadingLevel * 2 : 11, false));
+                                paragraph.HeadingLevel > 0 ? 26 - paragraph.HeadingLevel * 2 : 11, false,
+                                hangWordSpaces: table.PlainDocxGeometry && !table.HasTableBorders && context.Destination == DocumentFormat.Pdf));
                             double after = paragraph.Layout.After ?? paragraph.FallbackAfter ?? (p + 1 < blocks.Length ? 6 : 0);
                             if (after > 0) preparedCell.Lines.Add(new Line { Descent = after });
                         }
@@ -924,14 +940,17 @@ internal static partial class FixedLayout
                         && run.Link == null && run.Revision == null && run.FormatRevision == null && run.Comment == null)));
         }
 
-        // ISO/IEC 29500 specifies 115 twentieths of a point for omitted horizontal margins without a table style.
-        CellPadding CellMargins(TableCell cell)
+        CellPadding CellMargins(TableCell cell, TableBlock? table = null)
         {
-            if (cell.PlainDocxDefaultMargins && !context.Typography.Enabled)
+            if (cell.PlainDocxDefaultMargins && !context.Typography.Enabled
+                && (table?.HasHeaderRow != true || context.Destination == DocumentFormat.Pdf))
             {
                 CellPadding resolved = cell.Padding?.Copy() ?? new CellPadding();
-                if ((resolved.SourceSides & 8) == 0) resolved.Left = 5.75;
-                if ((resolved.SourceSides & 2) == 0) resolved.Right = 5.75;
+                // Word reports 0.5 pt on each side of plain borderless cells when
+                // omitted. An explicit 115-twip margin remains 5.75 pt.
+                double horizontal = table?.PlainDocxUniformBorderWidth == null && context.Destination == DocumentFormat.Pdf ? 0.5 : 5.75;
+                if ((resolved.SourceSides & 8) == 0) resolved.Left = horizontal;
+                if ((resolved.SourceSides & 2) == 0) resolved.Right = horizontal;
                 return resolved;
             }
             return cell.Padding ?? new CellPadding { Right = 12 };
@@ -945,7 +964,10 @@ internal static partial class FixedLayout
 
         IEnumerable<FixedShape> CellShapes(CellLayout cell, double top, double height)
         {
-            string? background = cell.Source.Background ?? cell.Table?.CellBackground(cell.Row, cell.CellIndex);
+            // Word applies table-property shading to inter-cell spacing. The supported
+            // DOCX grid has no spacing. Cell-owned and conditional cell fills still paint.
+            string? background = cell.Source.Background ?? cell.Table?.CellBackground(cell.Row, cell.CellIndex,
+                includeTableFill: context.Destination != DocumentFormat.Pdf);
             if (background != null) yield return new FixedShape(cell.Left, top, cell.Width, height, background);
             if (cell.Table is TableBlock table && UniformPlainBorder(table) && table.PlainDocxUniformBorderWidth is double width && width > 0)
             {
@@ -1057,18 +1079,22 @@ internal static partial class FixedLayout
             counter = bodyCounter; return lines;
         }
 
-        double ReservedNoteHeight() => pageNotes.TryGetValue(pages[pages.Count - 1], out List<Line>? lines) ? lines.Sum(l => l.Height) + 12 : 0;
+        double ReservedNoteHeight() => pageNotes.TryGetValue(pages[pages.Count - 1], out List<Line>? lines) ? lines.Sum(l => l.Height) + noteSeparatorHeight : 0;
 
-        void DrainNotes()
+        void DrainNotes(bool bodyComplete = false)
         {
             FixedPage page = pages[pages.Count - 1];
-            double maximum = (page.Settings.Height - page.Settings.Top - page.Settings.Bottom) * 0.4;
+            double ordinaryLimit = (page.Settings.Height - page.Settings.Top - page.Settings.Bottom) * 0.4;
+            double maximum = bodyComplete
+                ? page.Settings.Height - page.Settings.Bottom - Math.Max(page.Settings.Top, Math.Max(y, page.BodyBottom)) - noteSeparatorHeight
+                : ordinaryLimit;
             if (!pageNotes.TryGetValue(page, out List<Line>? lines)) { lines = new List<Line>(); pageNotes.Add(page, lines); }
             double height = lines.Sum(l => l.Height);
-            while (pendingNotes.Count > 0 && (height + pendingNotes.Peek().Height <= maximum || lines.Count == 0))
+            while (pendingNotes.Count > 0 && (height + pendingNotes.Peek().Height <= maximum || !bodyComplete && lines.Count == 0))
             {
+                context.CheckCancellation();
                 Line line = pendingNotes.Dequeue();
-                if (line.Height > maximum) throw new NotSupportedException("Layout.NoteHeight: A note line exceeds the bounded note area.");
+                if (line.Height > ordinaryLimit) throw new NotSupportedException("Layout.NoteHeight: A note line exceeds the bounded note area.");
                 lines.Add(line); height += line.Height;
             }
             if (lines.Count == 0) pageNotes.Remove(page);
@@ -1081,7 +1107,7 @@ internal static partial class FixedLayout
             if (notes.Length == 0) return;
             var additional = notes.SelectMany(NoteLines).ToList();
             double maximum = (pages[pages.Count - 1].Settings.Height - settings.Top - pages[pages.Count - 1].Settings.Bottom) * 0.4;
-            double reserve = Math.Min(maximum, additional.Sum(l => l.Height)) + (ReservedNoteHeight() == 0 ? 12 : 0);
+            double reserve = Math.Min(maximum, additional.Sum(l => l.Height)) + (ReservedNoteHeight() == 0 ? noteSeparatorHeight : 0);
             if (Math.Max(y + Math.Max(line.Height, requiredHeight), pages[pages.Count - 1].BodyBottom) + reserve > settings.Height - settings.Bottom && y > settings.Top) (advance ?? AddPage)();
             int pageNoteCount = pages[pages.Count - 1].NoteCount;
             foreach (DocumentNote note in notes.Where(n => n.Policy.Restart == "eachPage")) note.Number = note.Policy.Start + pageNoteCount++;
@@ -1429,7 +1455,8 @@ internal static partial class FixedLayout
             if (pendingNotes.Count > 0) DrainNotes();
         }
 
-        List<Line> Lines(ParagraphBlock paragraph, double left, double width, double baseSize, bool header, Action<Line>? ready = null)
+        List<Line> Lines(ParagraphBlock paragraph, double left, double width, double baseSize, bool header, Action<Line>? ready = null,
+            bool hangWordSpaces = false)
         {
             baseSize = paragraph.FallbackFontSize ?? baseSize;
             context.PageNumberFormat = sourceSettings.PageNumberFormat;
@@ -1585,6 +1612,16 @@ internal static partial class FixedLayout
                 {
                     if (token.Length == 0) return;
                     string value = token.ToString(); token.Clear(); double advance = Measure(value, font, size);
+                    if (hangWordSpaces && native == null && !eastAsian && context.Hyphenation.Dictionary == null &&
+                        x + advance > left + width && value.Length > 1 && value[value.Length - 1] == ' ')
+                    {
+                        double visibleWidth = Measure(value.TrimEnd(' '), font, size);
+                        if (visibleWidth <= width)
+                        {
+                            Add(value, advance, visibleWidth);
+                            return;
+                        }
+                    }
                     if (TryHyphenate(value, advance)) return;
                     if (context.Hyphenation.Dictionary != null && advance > width)
                     {
@@ -1654,15 +1691,15 @@ internal static partial class FixedLayout
                     line.Ascent = Math.Max(line.Ascent, size * kerning[font].Ascent / units);
                     line.Descent = Math.Max(line.Descent, size * kerning[font].Descent / units);
                 }
-                void Add(string value, double advance)
+                void Add(string value, double advance, double? visibleWidth = null)
                 {
-                    if (advance > width)
+                    if ((visibleWidth ?? advance) > width)
                     {
                         if (context.EffectiveMode != FidelityMode.Lenient) throw new NotSupportedException("Layout.ColumnWidth: A glyph cannot fit within the column.");
                         size *= width / advance; advance = width;
                         context.ReportStrictRejection("Layout.TextScaledToFit", "Oversized text is reduced to fit printable space.");
                     }
-                    if (x > left && x + advance > left + width && (native == null || !string.IsNullOrWhiteSpace(value))) Finish(false);
+                    if (x > left && x + (visibleWidth ?? advance) > left + width && (native == null || !string.IsNullOrWhiteSpace(value))) Finish(false);
                     MeasuredText shaped = Shape(value, font, size);
                     if (shaped.Native != null)
                     {

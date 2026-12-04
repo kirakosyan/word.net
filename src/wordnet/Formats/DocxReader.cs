@@ -691,8 +691,13 @@ internal sealed partial class DocxReader
         foreach (XElement row in element.Elements(W + "tr"))
         {
             context.CheckCancellation();
+            // A repeating header changes pagination, but adds no gap after a borderless grid.
+            XElement? rowProperties = row.Element(W + "trPr");
+            if (rowProperties != null && (table.HasTableBorders || rowIndex >= table.HeaderRowCount
+                || row.Elements(W + "trPr").Skip(1).Any() || rowProperties.Elements().Count() != 1
+                || rowProperties.Element(W + "tblHeader") == null)) return false;
             if (rowIndex >= table.Rows.Count || table.Rows[rowIndex].Count != table.Rows[0].Count
-                || row.Elements().Any(child => child.Name != W + "tc") || row.Elements(W + "tc").Count() != table.Rows[rowIndex].Count) return false;
+                || row.Elements().Any(child => child != rowProperties && child.Name != W + "tc") || row.Elements(W + "tc").Count() != table.Rows[rowIndex].Count) return false;
             int column = 0;
             foreach (XElement cell in row.Elements(W + "tc"))
             {

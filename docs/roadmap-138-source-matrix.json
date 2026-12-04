@@ -73,8 +73,11 @@
       "id": "plain-fixed-docx-table-geometry",
       "issue": 142,
       "outcome": "supported-bounded",
-      "boundary": "Direct unstyled fixed-grid DOCX body tables use standard omitted horizontal margins and no artificial trailing gap for ordinary text; partial table and cell margins retain their separate owners on save. Uniform borders on grids up to four rows and four columns are independently checked; matching oversized grids and multiline, multipage and multicolumn geometry are diagnosed. Other border geometry remains outside the qualified profile.",
+      "availability": "1.6.2 base profile; PDF margin, wrapping and repeating-header corrections in development source",
+      "boundary": "Direct unstyled fixed-grid DOCX body tables retain explicit margins and omit the artificial trailing gap. Development PDF uses the Word-measured half-point omitted padding for borderless cells. Uniform borders on grids up to four rows and four columns retain their separate geometry. Larger matching grids and unqualified multiline, multipage and multicolumn border geometry are diagnosed.",
       "tests": [
+        { "class": "WordPdfRegressionTests", "method": "FixedTableMatchesWordTextOriginsAndWrappedLines" },
+        { "class": "WordPdfRegressionTests", "method": "InspectionReportKeepsRepeatingHeadersRowsAndContinuedNotes" },
         { "class": "LayoutSnapshotTests", "method": "PlainFixedDocxTablesUseDefaultCellMarginsWithoutAnExtraFollowingGap" },
         { "class": "LayoutSnapshotTests", "method": "ExplicitTableMarginsAreNotReplacedByImplicitDefaults" },
         { "class": "LayoutSnapshotTests", "method": "PartialMarginsUseDefaultsAndRetainTableAndCellOverrides" },
@@ -953,10 +956,10 @@
       "issue": 142,
       "outcome": "rejected",
       "availability": "development source",
-      "boundary": "An unresolved fill retains a diagnosed fallback. Desktop Word omitted the measured whole-table fills. Explicit and themed whole-table fills reject Strict PDF and XPS output, and comparison rejects changed fallback metadata.",
+      "boundary": "An unresolved fill retains a diagnosed fallback. Development PDF omits whole-table fills in zero-spacing grids as measured in Word. Strict XPS still rejects this appearance and comparison rejects changed fallback metadata.",
       "tests": [
         { "class": "DocxTableBorderTests", "method": "UnresolvedWholeTableThemeFlattensToTheStoredColorWithALoss" },
-        { "class": "DocxTableBorderTests", "method": "StrictStaticOutputRejectsAnEffectiveWholeTableFillBeforeWriting" },
+        { "class": "DocxTableBorderTests", "method": "StrictPdfOmitsWholeTableFillWhileXpsRejectsIt" },
         { "class": "DocxTableBorderTests", "method": "ChangedWholeTableFallbackCannotDisappearInTextComparison" },
         { "class": "DocxTableBorderTests", "method": "ResolvableWholeTableThemeCannotHideAMalformedRgbFallback" }
       ]
@@ -1092,9 +1095,10 @@
       "id": "direct-table-shading",
       "issue": 142,
       "outcome": "supported-bounded",
-      "boundary": "Clear explicit RGB table fill is retained in DOCX and painted for simple body cells after row expansion. LibreOffice omitted the table-level fill in the independent probe, so reference parity remains unqualified.",
+      "availability": "1.6.2 editable profile; PDF shading correction in development source",
+      "boundary": "Clear explicit RGB table fill remains editable on its DOCX owner after row expansion. Development PDF follows the Word and LibreOffice probes for zero-spacing grids, painting cell-owned fills and leaving table-level fills out of cell interiors.",
       "tests": [
-        { "class": "DocxTableBorderTests", "method": "DirectTableShadingRemainsEditableAndFillsSimpleCells" },
+        { "class": "DocxTableBorderTests", "method": "DirectTableShadingRemainsEditableAndPdfLeavesCellInteriorsClear" },
         { "class": "DocxTableBorderTests", "method": "IndependentReferenceRetainsTheMissingTableShadingResultAndChecksTheCellControl" },
         { "class": "DocxTableBorderTests", "method": "RepeatedReportRowsRecomputeTableShading" }
       ]

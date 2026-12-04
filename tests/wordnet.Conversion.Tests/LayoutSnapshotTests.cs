@@ -239,7 +239,7 @@ public sealed class LayoutSnapshotTests
         }
         byte[] source = Source(first + table + last);
         var ordinary = Bounds(Source(first + cell + last)); var original = Bounds(source);
-        Assert.Equal(ordinary["N"].X + 5.75, original["N"].X, 3);
+        Assert.Equal(ordinary["N"].X + 0.5, original["N"].X, 3);
         Assert.Equal(ordinary["N"].Y, original["N"].Y, 3);
         Assert.Equal(ordinary["T"].Y, original["T"].Y, 3);
         using var input = new MemoryStream(source);
@@ -298,7 +298,7 @@ public sealed class LayoutSnapshotTests
         }
         byte[] source = Source(first + table + last);
         var ordinary = Bounds(Source(first + left + last)); var rightOrdinary = Bounds(Source(right)); var actual = Bounds(source);
-        Assert.Equal(ordinary["N"].X + 5.75, actual["N"].X, 3);
+        Assert.Equal(ordinary["N"].X + 0.5, actual["N"].X, 3);
         Assert.Equal(rightOrdinary["M"].X + 75, actual["M"].X, 3);
         Assert.Equal(ordinary["N"].Y + 2, actual["N"].Y, 3);
         Assert.Equal(ordinary["T"].Y + 2, actual["T"].Y, 3);
@@ -341,7 +341,7 @@ public sealed class LayoutSnapshotTests
         }
         var admitted = Bounds(table.Replace(" EXTRA", ""));
         var unknown = Bounds(table.Replace("EXTRA", "w:unknown='1'"));
-        Assert.Equal(unknown["N"].X + 5.75, admitted["N"].X, 3);
+        Assert.Equal(unknown["N"].X + 0.5, admitted["N"].X, 3);
         Assert.Equal(admitted["T"].Y + 6, unknown["T"].Y, 3);
     }
 

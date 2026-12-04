@@ -216,9 +216,9 @@ internal sealed class TableBlock : DocumentBlock
         "seCell" => side is "bottom" or "right",
         _ => false
     };
-    internal string? CellBackground(int row, int column)
+    internal string? CellBackground(int row, int column, bool includeTableFill = true)
     {
-        string? color = EffectiveBackground;
+        string? color = includeTableFill ? EffectiveBackground : null;
         if (Look == null || Style == null || Style.EffectiveRegions.Count == 0) return color;
         IReadOnlyDictionary<string, string> regions = Style.EffectiveRegions;
         foreach (string region in ActiveRegions(row, column)) color = Region(regions, region, color);

@@ -1,5 +1,13 @@
 # wordnet implementation and delivery status
 
+## Word to PDF fixes in development
+
+The development source corrects plain fixed-table wrapping and padding, zero-spacing
+table shading and terminal footnote continuation. Binary DOC input now reads
+automatic footnote and endnote anchors. Offline regression tests cover the
+Word-measured cases and three multipage inspection reports. Public 1.6.2 remains
+the historical baseline. [Source limits and reference measurements](../tests/wordnet.Conversion.Tests/Fixtures/PdfLayout/README.md).
+
 ## Roadmap #138 content-control glossary and story ownership
 
 The #143/#144 development increment retains empty glossary parts and their

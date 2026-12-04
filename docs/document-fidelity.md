@@ -17,9 +17,13 @@ An explicit child RGB fill masks the parent theme. Public wordnet 1.6.2 saves
 the resolved RGB color for direct table, cell and inherited whole-table fills.
 
 Desktop Word's print-layout page showed no whole-table fill for any of the ten
-direct and inherited controls, including explicit red and blue. The two explicit RGB
-cell controls displayed their authored colors. Managed PDF painted the resolved
-whole-table color in all ten. Strict PDF and XPS export reject both explicit and themed whole-table fills. [Measured color observations](measurements/whole-table-theme-word.json)
+direct and inherited controls, including explicit red and blue. In development
+source, managed PDF and PDF previews now match that behavior. Direct cell fills
+and conditional cell colors still paint. Word applies table-level shading to the
+space between cells. Nonzero cell spacing remains outside the supported grid.
+Strict XPS retains its separate whole-table fill diagnostic.
+[Word implementation notes](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/a7c8261d-ea1c-4fc6-a131-fc0e48c5176e)
+and [earlier color observations](measurements/whole-table-theme-word.json).
 
 For direct cells, Word and managed PDF agreed on the untransformed accent blue
 and the `80` shade and tint. The shared resolver applies tint or shade to HSL
@@ -27,6 +31,23 @@ lightness. The blue tint renders as `89B0EB`. In a separate 96-case Word palette
 individual channels occasionally differed from the HSL result by one RGB level.
 [Microsoft’s cell-shading implementation notes](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-oi29500/4f0cccae-70c2-492a-bc94-3ccc39172119). Missing or unsupported theme references use the diagnosed fallback. Existing
 table-style conflicts and theme reconstruction limits still apply.
+
+## Development PDF layout
+
+For qualified, borderless fixed DOCX tables, managed PDF and previews use the
+0.5-point horizontal padding measured in desktop Word for omitted sides. Explicit
+margins retain their authored widths. A visible word that fits at the end of a cell
+line stays there when only its trailing space crosses the edge. The bordered-table
+and XPS profiles below keep their independently measured geometry.
+On a plain borderless grid a repeating header adds no gap between the last row
+and the following paragraph.
+
+After body flow ends, pending footnotes in single-column documents without anchored
+drawings can use the remaining page height above the footer. The earlier reservation
+still applies while body text is being placed. PDF reserves a default body line for
+the note separator. Long notes continue on line boundaries.
+The [regression documents and Word observations](../tests/wordnet.Conversion.Tests/Fixtures/PdfLayout/README.md)
+cover page breaks, cell text, shading and reading order.
 
 <a id="unreleased-source-plain-fixed-table-geometry"></a>
 ## 1.6.0 profile: plain fixed-table geometry

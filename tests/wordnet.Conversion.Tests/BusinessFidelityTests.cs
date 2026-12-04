@@ -225,8 +225,15 @@ public sealed partial class BusinessFidelityTests
         using PdfDocument pdf = PdfDocument.Open(Export(input, DocumentFormat.Pdf));
         string text = string.Concat(pdf.GetPages().Select(p => p.Text));
         foreach (int i in Enumerable.Range(0, 35)) Assert.Contains("Note" + i.ToString("D2", CultureInfo.InvariantCulture), text, StringComparison.Ordinal);
-        Assert.True(pdf.NumberOfPages >= 4);
+        Assert.Equal(3, pdf.NumberOfPages);
         Assert.All(pdf.GetPages(), p => Assert.All(p.Letters, l => Assert.InRange(l.StartBaseLine.Y, 30, 270)));
+        foreach (var page in pdf.GetPages())
+        {
+            var body = page.Letters.Where(l => l.Value == "B").ToArray();
+            var notes = page.Letters.Where(l => l.Value == "N").ToArray();
+            if (body.Length != 0 && notes.Length != 0)
+                Assert.True(body.Min(l => l.BoundingBox.Bottom) > notes.Max(l => l.BoundingBox.Top));
+        }
     }
 
     [Fact]
