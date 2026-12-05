@@ -428,8 +428,14 @@ internal static partial class FixedLayout
                     || table.PlainDocxUniformBorderWidth.HasValue && !UniformPlainBorder(table)) y += 6;
             }
         }
-        foreach (DocumentNote note in model.Notes.Where(n => n.Endnote))
-            foreach (Line line in NoteLines(note)) { NewPageIfNeeded(line.Height); Place(line, y); y += line.Height; }
+        if (model.Notes.Any(note => note.Endnote))
+        {
+            // Definitions may be stored in any order, and section-local numbering may restart.
+            var endnotes = model.BodyParagraphs.SelectMany(paragraph => paragraph.Runs)
+                .Select(run => run.Note).OfType<DocumentNote>().Where(note => note.Endnote).Distinct();
+            foreach (DocumentNote note in endnotes)
+                foreach (Line line in NoteLines(note)) { NewPageIfNeeded(line.Height); Place(line, y); y += line.Height; }
+        }
         // Once body flow is complete, a continuation need not leave room for more body text.
         // Use the occupied extent (including table spacing) before allocating another page.
         while (pendingNotes.Count > 0)

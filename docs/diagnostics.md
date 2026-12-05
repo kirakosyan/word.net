@@ -688,6 +688,7 @@ conversion diagnostics.
 | `Font.CffOutlinesConverted` | Report | Static CFF outlines use embedded TrueType subsets with at most one font unit of curve/coordinate approximation. |
 | `Font.MissingGlyph` | Report | A face without a usable replacement glyph uses the bundled glyph font for the affected run. |
 | `Font.Substituted` | Loss | A requested font family uses a fallback; inspect font resolution metrics for family names. |
+| `Formatting.HiddenText` | Loss | This output does not preserve the hidden-text property. |
 | `Formatting.RunAppearance` | Loss | This output profile does not retain requested font families or additional text decoration. |
 | `HeaderFooter.Output` | Loss | This output profile does not preserve header/footer stories. |
 | `Html.DrawingPosition` | Loss | Positioned drawings use inline frames in reflowable HTML. |

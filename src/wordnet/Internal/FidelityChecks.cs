@@ -8,6 +8,18 @@ internal static class FidelityChecks
 {
     internal static void Destination(DocumentModel model, DocumentFormat format, ConversionContext context)
     {
+        if (format is not (DocumentFormat.Docx or DocumentFormat.Dotx))
+            foreach (ParagraphBlock paragraph in model.Paragraphs)
+            {
+                context.CheckCancellation();
+                if (format == DocumentFormat.Pdf)
+                    paragraph.Runs.RemoveAll(run => run.Appearance.Hidden);
+                else if (paragraph.Runs.Any(run => run.Appearance.Hidden))
+                {
+                    using var location = context.At(paragraph.Location);
+                    context.Loss("Formatting.HiddenText", "This output does not preserve the hidden-text property.");
+                }
+            }
         if (context.HasGradient) GradientBudget.Check(model, context);
         if (context.HasGradient && format is not (DocumentFormat.Docx or DocumentFormat.Dotx))
             foreach (ParagraphBlock paragraph in model.Paragraphs.Where(p => p.Runs.Any(r => r.Box?.Gradient?.Stops.Any(s => s.MappingDifference) == true)))

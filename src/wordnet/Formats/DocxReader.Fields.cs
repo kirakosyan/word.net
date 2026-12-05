@@ -19,6 +19,7 @@ internal sealed partial class DocxReader
         internal StringBuilder Instruction { get; } = new StringBuilder();
         internal List<(List<TextRun> Target, TextRun Run)> Result { get; } = new List<(List<TextRun>, TextRun)>();
         internal bool Separated { get; set; }
+        internal bool Hidden { get; set; }
         internal bool NestedInstruction { get; set; }
         internal bool RetainTree { get; set; } = true;
         internal Dictionary<int, TextRun> Children { get; } = new Dictionary<int, TextRun>();
@@ -33,7 +34,7 @@ internal sealed partial class DocxReader
         else if (fields.Peek().Separated) fields.Peek().Result.Add((runs, run));
     }
 
-    private void EmitField(List<TextRun> runs, string instruction, List<(List<TextRun> Target, TextRun Run)> result, bool nestedInstruction = false, Dictionary<int, TextRun>? children = null)
+    private void EmitField(List<TextRun> runs, string instruction, List<(List<TextRun> Target, TextRun Run)> result, bool nestedInstruction, Dictionary<int, TextRun>? children, bool hidden)
     {
         if (nestedInstruction && (!ScalarFields.Candidate(instruction) || children == null || children.Count == 0))
         {
@@ -44,6 +45,7 @@ internal sealed partial class DocxReader
         if (context.Editing && DocumentFields.Kind(instruction) == "MERGEFIELD")
         {
             if (result.Any(r => r.Run.Image != null || r.Run.Box != null || r.Run.Bookmark != null || r.Run.Note != null || r.Run.FieldInstruction != null || r.Run.Control != null)
+                || result.Any(r => r.Run.Appearance.Hidden != result[0].Run.Appearance.Hidden)
                 || result.Select(r => r.Target).Distinct().Skip(1).Any())
             {
                 context.Loss("Template.FieldStructure", "A merge field with embedded structure or multiple result paragraphs retains its cached content.");
@@ -51,7 +53,7 @@ internal sealed partial class DocxReader
             }
             else
             {
-                TextRun prototype = result.Select(r => r.Run).FirstOrDefault() ?? new TextRun(context, "");
+                TextRun prototype = result.Select(r => r.Run).FirstOrDefault() ?? new TextRun(context, "", appearance: new RunAppearance { Hidden = hidden });
                 Emit(result.Count == 0 ? runs : result[0].Target, new TextRun(context, string.Concat(result.Select(r => r.Run.Text)), prototype.Bold, prototype.Italic,
                     prototype.Code, prototype.Link, prototype.FontSize, prototype.Color, appearance: prototype.Appearance, fieldInstruction: instruction)
                 { FieldCache = result.Select(r => r.Run).ToList() });
@@ -79,10 +81,10 @@ internal sealed partial class DocxReader
         }
         bool toc = DocumentFields.Kind(instruction) == "TOC" && DocumentReferences.SupportedToc(instruction)
             && context.Destination is DocumentFormat.Pdf or DocumentFormat.Xps
-            && result.All(r => r.Run.Image == null && r.Run.Box == null && r.Run.Note == null
+            && result.All(r => !r.Run.Appearance.Hidden && r.Run.Image == null && r.Run.Box == null && r.Run.Note == null
                 && (r.Run.FieldInstruction == null || DocumentFields.Kind(r.Run.FieldInstruction) == "PAGEREF"));
         bool multipleParagraphs = result.Select(r => r.Target).Distinct().Skip(1).Any();
-        TextRun first = result.Select(r => r.Run).FirstOrDefault() ?? new TextRun(context, "");
+        TextRun first = result.Select(r => r.Run).FirstOrDefault() ?? new TextRun(context, "", appearance: new RunAppearance { Hidden = hidden });
         bool plain = result.All(r => r.Run.Image == null && r.Run.Box == null && r.Run.Note == null && r.Run.Bookmark == null && r.Run.FieldInstruction == null)
             && WordNet.Layout.RunCoalescer.Combine(result.Select(r => r.Run).ToList()).Count <= 1;
         if (!toc && (multipleParagraphs || !plain))
@@ -128,14 +130,14 @@ internal sealed partial class DocxReader
         { FieldChildren = field.Children });
     }
 
-    private void FieldBoundary(XElement marker, List<TextRun> runs)
+    private void FieldBoundary(XElement marker, List<TextRun> runs, bool hidden)
     {
         string? kind = (string?)marker.Attribute(W + "fldCharType");
         if (kind == "begin")
         {
             if (fields.Count >= context.Options.MaximumNestingDepth) throw new InvalidDataException("Limit.NestingDepth: Fields exceed the nesting limit.");
             if (context.CaptureTemplateSources && fields.Count != 0) fields.Peek().InspectionNested = true;
-            var capture = new FieldCapture();
+            var capture = new FieldCapture { Hidden = hidden };
             if (context.CaptureTemplateSources && fields.Count == 0 && marker.Attribute(W + "dirty") != null && DirectMarker(marker, allowDirty: true))
             { capture.InspectionBegin = marker; capture.InspectionTarget = runs; }
             fields.Push(capture);
@@ -155,7 +157,7 @@ internal sealed partial class DocxReader
             else
             {
                 int first = runs.Count;
-                EmitField(runs, field.Instruction.ToString(), field.Result, field.NestedInstruction, field.RetainTree ? field.Children : null);
+                EmitField(runs, field.Instruction.ToString(), field.Result, field.NestedInstruction, field.RetainTree ? field.Children : null, field.Hidden);
                 if (field.InspectionBegin != null && fields.Count == 0 && !field.InspectionNested && !field.NestedInstruction && field.Children.Count == 0
                     && ReferenceEquals(field.InspectionTarget, runs) && ReferenceEquals(field.InspectionBegin.Parent?.Parent, marker.Parent?.Parent)
                     && DirectMarker(marker, allowDirty: false) && runs.Count == first + 1 && runs[first].FieldInstruction != null)

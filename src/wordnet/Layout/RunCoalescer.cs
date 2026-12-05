@@ -34,6 +34,6 @@ internal static class RunCoalescer
         && (forRendering || a.Appearance.ThemeFontAscii == b.Appearance.ThemeFontAscii && a.Appearance.ThemeFontHighAnsi == b.Appearance.ThemeFontHighAnsi
             && a.Appearance.ThemeColor == b.Appearance.ThemeColor && a.Appearance.ThemeTint == b.Appearance.ThemeTint && a.Appearance.ThemeShade == b.Appearance.ThemeShade)
         && a.Appearance.Background == b.Appearance.Background && a.Appearance.Underline == b.Appearance.Underline
-        && a.Appearance.Strike == b.Appearance.Strike && a.Appearance.VerticalAlignment == b.Appearance.VerticalAlignment
+        && a.Appearance.Hidden == b.Appearance.Hidden && a.Appearance.Strike == b.Appearance.Strike && a.Appearance.VerticalAlignment == b.Appearance.VerticalAlignment
         && a.Appearance.ReviewCompanions == b.Appearance.ReviewCompanions;
 }
