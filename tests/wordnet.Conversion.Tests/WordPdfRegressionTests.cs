@@ -5,8 +5,8 @@ using System.Linq;
 using System.Xml.Linq;
 using DocumentFormat.OpenXml.Packaging;
 using SkiaSharp;
-using UglyToad.PdfPig.Rendering.Skia;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.Rendering.Skia;
 using Xunit;
 
 namespace WordNet.Tests;
