@@ -4,14 +4,14 @@
     <RootNamespace>WordNet.Ocr</RootNamespace>
     <AssemblyName>wordnet.Ocr</AssemblyName>
     <PackageId>wordnet.Ocr</PackageId>
-    <Version>1.6.2</Version>
+    <Version>1.6.3</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <RepositoryUrl>https://github.com/kirakosyan/word.net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <Description>Optional native PDF import, local English OCR, Arabic typography and PNG preview providers for wordnet. Managed document export does not require this package.</Description>
-    <PackageReleaseNotes>Preserve wrapped HTML/ebook lists, DOC/DOCX hyphens and Markdown character references. Accept inert EPUB chapter DOCTYPE declarations and bound HTML/Markdown parser work with cancellation. See the 1.6.2 release notes for compatibility and qualification.</PackageReleaseNotes>
+    <PackageReleaseNotes>Honor hidden text during DOCX-to-PDF export, print endnotes in reference order and ignore cached page-break markers. Includes fixed-table, footnote, theme-fill and content-control improvements. See the 1.6.3 release notes.</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

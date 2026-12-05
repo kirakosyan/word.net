@@ -31,6 +31,7 @@ internal sealed partial class DocxReader
             mainPart = path,
             knownParts = knownParts,
             defaultStyle = defaultStyle,
+            defaultCharacterHidden = defaultCharacterHidden,
             defaultTableStyle = defaultTableStyle,
             defaultAlignment = defaultAlignment,
             defaultLayout = defaultLayout.Copy(),

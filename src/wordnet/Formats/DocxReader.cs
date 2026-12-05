@@ -25,6 +25,7 @@ internal sealed partial class DocxReader
     }
     private Dictionary<(string Id, bool Character), TextStyle> resolvedStyles = new Dictionary<(string, bool), TextStyle>();
     private string? defaultStyle;
+    private bool defaultCharacterHidden;
     private string? defaultTableStyle;
     private ParagraphAlignment defaultAlignment;
     private ParagraphLayout defaultLayout = new ParagraphLayout();
@@ -220,6 +221,7 @@ internal sealed partial class DocxReader
         defaultLayout = defaults.Layout.Copy();
         ReadRunProperties(root.Element(W + "docDefaults")?.Element(W + "rPrDefault")?.Element(W + "rPr"), defaultRun);
 
+        string? defaultCharacterStyle = null;
         foreach (XElement style in root.Elements(W + "style"))
         {
             string id = DocxPackage.RequiredAttribute(style, W + "styleId");
@@ -235,6 +237,8 @@ internal sealed partial class DocxReader
                 if (defaultStyle != null) context.Report("Docx.MultipleDefaultStyles", "The last paragraph style marked default is used, following the document format default-style rule.");
                 defaultStyle = id;
             }
+            if ((string?)style.Attribute(W + "type") == "character" && IsTrue((string?)style.Attribute(W + "default")))
+                defaultCharacterStyle = id;
             if ((string?)style.Attribute(W + "type") == "table" && style.Attribute(W + "default") is XAttribute tableDefault)
             {
                 if (tableDefault.Value is not ("true" or "1" or "on" or "false" or "0" or "off"))
@@ -244,6 +248,20 @@ internal sealed partial class DocxReader
                     if (defaultTableStyle != null) context.Report("Docx.MultipleDefaultStyles", "The last table style marked default is used, following the document format default-style rule.");
                     defaultTableStyle = id;
                 }
+            }
+        }
+        if (defaultCharacterStyle != null && context.Destination is (DocumentFormat.Pdf or DocumentFormat.Docx or DocumentFormat.Dotx))
+        {
+            // Resolve only visibility here; other default character-style properties have their own fidelity policies.
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            while (defaultCharacterStyle != null && styles.TryGetValue(defaultCharacterStyle, out XElement? definition))
+            {
+                context.CheckCancellation();
+                if (!visited.Add(defaultCharacterStyle) || visited.Count > context.Options.MaximumNestingDepth)
+                    throw new InvalidDataException("Docx.StyleCycle: Styles contain a cycle or exceed the nesting limit.");
+                if (definition.Element(W + "rPr")?.Element(W + "vanish") is XElement toggle)
+                    defaultCharacterHidden ^= IsOn(toggle);
+                defaultCharacterStyle = (string?)definition.Element(W + "basedOn")?.Attribute(W + "val");
             }
         }
     }
@@ -321,6 +339,7 @@ internal sealed partial class DocxReader
             ReadParagraphProperties(properties, style);
         }
         var mark = style.Copy();
+        mark.Appearance.Hidden = false; // Run visibility does not join or suppress paragraph marks.
         XElement? markProperties = properties?.Element(W + "rPr");
         if (markProperties != null && context.PreserveReview)
             markProperties = new XElement(W + "rPr", markProperties.Elements().Where(e => e.Name != W + "ins" && e.Name != W + "del" && e.Name != W + "moveFrom" && e.Name != W + "moveTo"));
@@ -347,7 +366,9 @@ internal sealed partial class DocxReader
                 if (content != null) ReadInlines(content, runs, inherited, link);
                 continue;
             }
-            if (child.Name == W + "pPr" || child.Name == W + "rPr")
+            // This marker records where a previous renderer happened to paginate.
+            if (child.Name == W + "pPr" || child.Name == W + "rPr"
+                || element.Name == W + "r" && child.Name == W + "lastRenderedPageBreak" && !child.HasElements)
             {
                 continue;
             }
@@ -358,7 +379,7 @@ internal sealed partial class DocxReader
                 if (marker != null) Emit(runs, marker);
                 continue;
             }
-            if (child.Name == W + "fldChar") { FieldBoundary(child, runs); continue; }
+            if (child.Name == W + "fldChar") { FieldBoundary(child, runs, inherited.Appearance.Hidden); continue; }
             if (child.Name == W + "instrText")
             {
                 if (fields.Count == 0) context.Report("Field.OrphanInstruction", "An orphan field instruction is omitted.");
@@ -374,7 +395,7 @@ internal sealed partial class DocxReader
                 ReadInlines(child, runs, inherited, link);
                 FieldCapture field = fields.Pop();
                 if (fields.Count > 0 && !fields.Peek().Separated) CaptureChild(DocxPackage.RequiredAttribute(child, W + "instr"), field);
-                else EmitField(runs, DocxPackage.RequiredAttribute(child, W + "instr"), field.Result, field.NestedInstruction, field.RetainTree ? field.Children : null);
+                else EmitField(runs, DocxPackage.RequiredAttribute(child, W + "instr"), field.Result, field.NestedInstruction, field.RetainTree ? field.Children : null, inherited.Appearance.Hidden);
                 if (context.CaptureTemplateSources && !field.InspectionNested && child.Parent?.Name == W + "p" && fields.Count == 0
                     && runs.Count == first + 1 && runs[first].FieldInstruction != null)
                     runs[first].TemplateFieldElement = child;
@@ -384,10 +405,16 @@ internal sealed partial class DocxReader
             if (child.Name == W + "r")
             {
                 TextStyle style = inherited.Copy();
-                ReadRunProperties(child.Element(W + "rPr"), style);
+                XElement? properties = child.Element(W + "rPr");
+                if (defaultCharacterHidden && properties?.Element(W + "rStyle") == null) style.Appearance.Hidden = !style.Appearance.Hidden;
+                ReadRunProperties(properties, style);
+                if (style.Appearance.Hidden && child.Elements().Any(e => e.Name != W + "rPr" && e.Name != W + "t"
+                    && e.Name != W + "tab" && e.Name != W + "br" && e.Name != W + "cr" && e.Name != W + "instrText" && e.Name != W + "fldChar"
+                    && e.Name != W + "ptab" && e.Name != W + "sym" && e.Name != W + "noBreakHyphen" && e.Name != W + "softHyphen"
+                    && e.Name != W + "lastRenderedPageBreak"))
+                    throw new NotSupportedException("Docx.HiddenRun: Hidden structured run content cannot be safely represented.");
                 int first = runs.Count;
                 ReadInlines(child, runs, style, link);
-                XElement? properties = child.Element(W + "rPr");
                 if (properties != null && (properties.Elements(W + "b").Concat(properties.Elements(W + "i")).Any(p => !IsOn(p))
                     || properties.Elements(W + "color").Any(p => (string?)p.Attribute(W + "val") == "auto")))
                     for (int i = first; i < runs.Count; i++) runs[i].ExplicitFormat = true;
@@ -973,6 +1000,7 @@ internal sealed partial class DocxReader
             {
                 TextStyle character = ResolveStyle((string?)property.Attribute(W + "val"), visiting ?? new HashSet<string>(StringComparer.Ordinal), characterStyle: true);
                 style.Code |= character.Code;
+                style.Appearance.Hidden ^= character.Appearance.Hidden;
                 style.Bold ^= character.Bold;
                 style.Italic ^= character.Italic;
                 style.FontSize = character.FontSize ?? style.FontSize;
@@ -1022,6 +1050,13 @@ internal sealed partial class DocxReader
                 string value = (string?)property.Attribute(W + "val") ?? "single";
                 style.Appearance.Underline = value != "none";
                 if (value is not "none" and not "single") context.Loss("Docx.Underline", "Unsupported underline decoration uses a single line.");
+            }
+            else if (property.Name == W + "vanish" && context.Destination is (DocumentFormat.Pdf or DocumentFormat.Docx or DocumentFormat.Dotx)
+                && (properties.Parent?.Name == W + "style" || properties.Parent?.Name == W + "r" || properties.Parent?.Name == W + "rPrDefault"))
+            {
+                bool on = IsOn(property);
+                // OOXML toggle properties invert the inherited value in styles and set it in direct formatting.
+                style.Appearance.Hidden = properties.Parent.Name == W + "style" ? style.Appearance.Hidden ^ on : on;
             }
             else if (property.Name == W + "strike") style.Appearance.Strike = IsOn(property);
             else if (property.Name == W + "vertAlign")

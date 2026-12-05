@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <AssemblyName>wordnet.Fonts</AssemblyName>
     <RootNamespace>WordNet.Fonts</RootNamespace>
-    <Version>1.6.2</Version>
+    <Version>1.6.3</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <RepositoryUrl>https://github.com/kirakosyan/word.net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -11,7 +11,7 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageId>wordnet.Fonts</PackageId>
     <Description>OFL-licensed Liberation, Carlito and Caladea fallback font resources for wordnet.</Description>
-    <PackageReleaseNotes>Preserve wrapped HTML/ebook lists, DOC/DOCX hyphens and Markdown character references. Accept inert EPUB chapter DOCTYPE declarations and bound HTML/Markdown parser work with cancellation. See the 1.6.2 release notes for compatibility and qualification.</PackageReleaseNotes>
+    <PackageReleaseNotes>Honor hidden text during DOCX-to-PDF export, print endnotes in reference order and ignore cached page-break markers. Includes fixed-table, footnote, theme-fill and content-control improvements. See the 1.6.3 release notes.</PackageReleaseNotes>
     <PackageLicenseExpression>MIT AND OFL-1.1</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

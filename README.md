@@ -8,7 +8,7 @@
 
 **Document conversion and automation for .NET.** Create, edit and convert Word documents with local processing, bounded resource use and explicit fidelity diagnostics.
 
-**Published release 1.6.2.** Use matching versions of `wordnet`, `wordnet.Fonts` and `wordnet.Ocr`. The [release record](https://github.com/kirakosyan/word.net/releases/tag/v1.6.2) identifies the qualified source, packages and runtimes. The [capability matrix](https://github.com/kirakosyan/word.net/blob/main/docs/roadmap-138-source-matrix.json) lists bounded feature combinations. The [1.6.2 fidelity measurements](https://github.com/kirakosyan/word.net/blob/main/docs/fidelity-1.6.2.md) record independent rendering differences. [Roadmap #138](https://github.com/kirakosyan/word.net/issues/138) tracks the remaining work.
+**Version 1.6.3.** Use matching versions of `wordnet`, `wordnet.Fonts` and `wordnet.Ocr`. See the [patch notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.6.3.md) and [published releases](https://github.com/kirakosyan/word.net/releases). The [capability matrix](https://github.com/kirakosyan/word.net/blob/main/docs/roadmap-138-source-matrix.json) lists bounded feature combinations. The [1.6.2 fidelity measurements](https://github.com/kirakosyan/word.net/blob/main/docs/fidelity-1.6.2.md) record independent rendering differences. [Roadmap #138](https://github.com/kirakosyan/word.net/issues/138) tracks the remaining work.
 
 - Convert DOC and DOCX to and from PDF, Markdown, text, EPUB, MOBI, AZW3, HTML and RTF. Export Word documents to XPS.
 - Populate templates with mail-merge fields, repeated table rows, conditional content and caller-supplied images.
@@ -20,11 +20,6 @@
 Windows and Linux · x64 and ARM64 · MIT licensed
 
 [Quick start](#quick-start) · [Automation recipes](#automation-recipes) · [Supported formats](#supported-formats) · [Documentation](#documentation)
-
-Development source preserves editable [table and cell theme shading](https://github.com/kirakosyan/word.net/blob/main/docs/document-fidelity.md#editable-whole-table-theme-shading) in DOCX.
-The working source adds [Word to PDF regression cases](tests/wordnet.Conversion.Tests/Fixtures/PdfLayout/README.md)
-for fixed tables, shading and continued notes, and reads automatic notes from legacy DOC.
-Public 1.6.2 saves those fills as RGB. Development source also retains empty glossary parts and supports nested inline controls in ordinary headers and footers. [Content-control profile](https://github.com/kirakosyan/word.net/blob/main/docs/content-controls.md#empty-glossaries-and-nested-headerfooter-controls-in-development)
 
 ## Install
 
@@ -50,7 +45,13 @@ dotnet add package wordnet.Ocr
 This provider also supplies PNG previews and optional native typography. English OCR additionally requires a local Tesseract 5 library and `eng.traineddata`.
 See the [OCR setup guide](https://github.com/kirakosyan/word.net/blob/main/docs/interoperability.md) and [deployment requirements](https://github.com/kirakosyan/word.net/blob/main/docs/testing.md).
 
-## New in 1.6.2
+## New in 1.6.3
+
+- PDF export omits hidden DOCX text, prints endnotes in first-reference order and ignores cached page-break markers.
+- Fixed tables, repeated headers and long footnotes follow the [measured Word cases](https://github.com/kirakosyan/word.net/blob/main/tests/wordnet.Conversion.Tests/Fixtures/PdfLayout/README.md). Binary DOC imports automatic footnotes and endnotes.
+- Editable DOCX retains table and cell theme fills, empty glossaries and nested inline controls in ordinary headers and footers.
+
+## Previous: 1.6.2
 
 Preserve wrapped HTML/ebook lists, Word hyphens and Markdown character references. Accept inert EPUB chapter DOCTYPE declarations and bound HTML/Markdown parser work with cooperative cancellation. See the [patch notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.6.2.md) for fidelity diagnostics and limits.
 

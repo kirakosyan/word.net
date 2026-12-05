@@ -294,6 +294,7 @@ internal sealed partial class DocxWriter
         if (companions?.Element(W + "iCs") is XElement italicCs) properties.Element(W + "i")!.AddAfterSelf(new XElement(italicCs));
         if (appearance.Strike) properties.Add(new XElement(W + "strike"));
         if (companions?.Element(W + "noProof") is XElement proof) properties.Add(new XElement(proof));
+        if (appearance.Hidden) properties.Add(new XElement(W + "vanish"));
         if (run.Color != null || run.FormatRevision != null || run.ExplicitFormat) properties.Add(new XElement(W + "color", new XAttribute(W + "val", run.Color ?? "auto"),
             appearance.ThemeColor == null ? null : new XAttribute(W + "themeColor", appearance.ThemeColor),
             appearance.ThemeTint == null ? null : new XAttribute(W + "themeTint", appearance.ThemeTint),

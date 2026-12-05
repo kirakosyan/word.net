@@ -1,5 +1,9 @@
 # wordnet implementation and delivery status
 
+## 1.6.3 Word to PDF patch
+
+Managed PDF export resolves hidden DOCX run formatting before layout, orders endnotes by their first body reference and repaginates documents containing cached page-break markers. The patch includes the previously merged table, note, theme and glossary work described below. [Release notes](releases/1.6.3.md)
+
 ## Word to PDF fixes in development
 
 The development source corrects plain fixed-table wrapping and padding, zero-spacing

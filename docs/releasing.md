@@ -9,6 +9,7 @@ provider. New companion package IDs need their own authorized NuGet ownership/
 Trusted Publishing configuration before any release. Exact-commit CI and
 minimum-runtime gates apply to every release.
 
+The [1.6.3 patch notes](releases/1.6.3.md) cover the current Word-to-PDF changes.
 The [1.6.2 patch notes](releases/1.6.2.md) describe import correctness and parser-work fixes
 for #183–#188. The [1.6.1 patch notes](releases/1.6.1.md) describe import resource fixes for
 #175–#181. The [1.6.0 notes](releases/1.6.0.md) describe a bounded milestone from roadmap #138

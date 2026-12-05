@@ -3,7 +3,10 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using DocumentFormat.OpenXml.Packaging;
+using SkiaSharp;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.Rendering.Skia;
 using Xunit;
 
 namespace WordNet.Tests;
@@ -144,6 +147,127 @@ public sealed class WordPdfRegressionTests
         Assert.Contains("Limit.Pages", error.Message, StringComparison.Ordinal);
         Assert.Equal(new byte[] { 42 }, output.ToArray());
         Assert.Equal(1, output.Position);
+    }
+
+    [Theory]
+    [InlineData(FidelityMode.Strict)]
+    [InlineData(FidelityMode.BestEffort)]
+    [InlineData(FidelityMode.Lenient)]
+    public void HiddenTextIsAbsentFromPdfTextAndPaint(FidelityMode mode)
+    {
+        const string before = "<w:r><w:t>Public</w:t></w:r>", after = "<w:r><w:t>copy</w:t></w:r>";
+        const string hidden = "<w:r><w:rPr><w:vanish/></w:rPr><w:t>Internal draft</w:t><w:br w:type='page'/></w:r>";
+        byte[] Package(string middle) => TestDocuments.Docx(TestDocuments.Body("<w:p>" + before + middle + after + "</w:p>"));
+        var converter = new WordConverter();
+        var options = new ConversionOptions(mode);
+        byte[] input = Package(hidden);
+        P1FieldTests.Validate(input);
+        using var actual = PdfDocument.Open(converter.ConvertToPdf(input, out var result, options), SkiaRenderingParsingOptions.Instance);
+        using var expected = PdfDocument.Open(converter.ConvertToPdf(Package(""), options), SkiaRenderingParsingOptions.Instance);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("Publiccopy", Assert.Single(actual.GetPages()).Text);
+        actual.AddSkiaPageFactory();
+        expected.AddSkiaPageFactory();
+        using var actualPage = actual.GetPageAsSKBitmap(1, 1, SKColors.White);
+        using var expectedPage = expected.GetPageAsSKBitmap(1, 1, SKColors.White);
+        Assert.True(actualPage.Bytes.SequenceEqual(expectedPage.Bytes));
+    }
+
+    [Fact]
+    public void HiddenStyleTogglesAndDirectOverridesSurviveEditablePdfExport()
+    {
+        string styles = "<w:styles xmlns:w='" + W + "'>"
+            + "<w:style w:type='paragraph' w:styleId='Private'><w:name w:val='Private'/><w:rPr><w:vanish/></w:rPr></w:style>"
+            + "<w:style w:type='character' w:styleId='Toggle'><w:name w:val='Toggle'/><w:rPr><w:vanish/></w:rPr></w:style>"
+            + "<w:style w:type='character' w:styleId='Inherited'><w:name w:val='Inherited'/><w:basedOn w:val='Toggle'/></w:style></w:styles>";
+        const string styled = "<w:rPr><w:rStyle w:val='Inherited'/></w:rPr>";
+        string body = "<w:p><w:r>" + styled + "<w:t>Internal</w:t></w:r></w:p>"
+            + "<w:p><w:pPr><w:pStyle w:val='Private'/></w:pPr><w:r><w:t>Draft</w:t></w:r>"
+            + "<w:r>" + styled + "<w:t>Public</w:t></w:r><w:r><w:rPr><w:vanish w:val='0'/></w:rPr><w:t>copy</w:t></w:r></w:p>";
+        byte[] source = TestDocuments.Docx(TestDocuments.Body(body), styles: styles);
+        P1FieldTests.Validate(source);
+        using var stream = new MemoryStream(source);
+        var document = WordDocument.Load(stream, DocumentFormat.Docx, out _, cancellationToken: TestContext.Current.CancellationToken);
+        using var pdf = PdfDocument.Open(P1FieldTests.Save(document, DocumentFormat.Pdf));
+        Assert.Equal("Publiccopy", Assert.Single(pdf.GetPages()).Text);
+        byte[] saved = P1FieldTests.Save(document, DocumentFormat.Docx);
+        P1FieldTests.Validate(saved);
+        var text = P1FieldTests.Xml(saved, "word/document.xml").Descendants(W + "r")
+            .Where(r => r.Element(W + "rPr")?.Element(W + "vanish") != null);
+        Assert.Collection(text, r => Assert.Equal("Internal", r.Value), r => Assert.Equal("Draft", r.Value));
+        using var roundTrip = PdfDocument.Open(new WordConverter().ConvertToPdf(saved, new ConversionOptions()));
+        Assert.Equal("Publiccopy", Assert.Single(roundTrip.GetPages()).Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DefaultVisibilityAppliesInBodyAndHeader(bool characterStyle)
+    {
+        string defaults = characterStyle
+            ? "<w:style w:type='character' w:default='1' w:styleId='Private'><w:name w:val='Private'/><w:rPr><w:vanish/></w:rPr></w:style>"
+            : "<w:docDefaults><w:rPrDefault><w:rPr><w:vanish/></w:rPr></w:rPrDefault></w:docDefaults>";
+        string styles = "<w:styles xmlns:w='" + W + "'>" + defaults + "</w:styles>";
+        const string hidden = "<w:r><w:t>Draft</w:t></w:r>";
+        const string visible = "<w:r><w:rPr><w:vanish w:val='off'/></w:rPr><w:t>Public</w:t></w:r>";
+        const string body = "<w:p>" + hidden + visible + "</w:p><w:sectPr><w:headerReference w:type='default' r:id='header'/></w:sectPr>";
+        string header = "<w:hdr xmlns:w='" + W + "'><w:p>" + hidden + visible + "</w:p></w:hdr>";
+        byte[] input = DocxThemeTests.Package(body, includeTheme: false, styles: styles, header: header);
+        P1FieldTests.Validate(input);
+        using var pdf = PdfDocument.Open(new WordConverter().ConvertToPdf(input, new ConversionOptions()));
+        Assert.Equal("PublicPublic", Assert.Single(pdf.GetPages()).Text);
+    }
+
+    [Fact]
+    public void HiddenFieldWithNoCachedResultDoesNotGenerateVisibleText()
+    {
+        const string body = "<w:p><w:r><w:t>Visible</w:t></w:r><w:r><w:rPr><w:vanish/></w:rPr>"
+            + "<w:fldChar w:fldCharType='begin'/><w:instrText> PAGE </w:instrText><w:fldChar w:fldCharType='end'/></w:r></w:p>";
+        byte[] source = TestDocuments.Docx(TestDocuments.Body(body));
+        P1FieldTests.Validate(source);
+        using var pdf = PdfDocument.Open(new WordConverter().ConvertToPdf(source, new ConversionOptions()));
+        Assert.Equal("Visible", Assert.Single(pdf.GetPages()).Text);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EndnotesFollowAnchorOrderAcrossBodyAndTable(bool reverseDefinitions)
+    {
+        const string first = "<w:p><w:r><w:t>A</w:t></w:r><w:r><w:endnoteReference w:id='7'/></w:r></w:p>";
+        const string second = "<w:p><w:r><w:t>B</w:t></w:r><w:r><w:endnoteReference w:id='2'/></w:r></w:p>";
+        const string table = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='3000'/></w:tblGrid><w:tr><w:tc>" + second + "</w:tc></w:tr></w:tbl>";
+        using var input = new MemoryStream();
+        byte[] body = TestDocuments.Docx(TestDocuments.Body(first + table));
+        input.Write(body, 0, body.Length);
+        input.Position = 0;
+        using (var package = WordprocessingDocument.Open(input, true))
+        {
+            var part = package.MainDocumentPart!.AddNewPart<EndnotesPart>();
+            var definitions = new[] { Note(7, "First source"), Note(2, "Second source") };
+            using var target = part.GetStream(FileMode.Create, FileAccess.Write);
+            new XElement(W + "endnotes", reverseDefinitions ? definitions.Reverse() : definitions).Save(target);
+        }
+        byte[] source = input.ToArray();
+        P1FieldTests.Validate(source);
+        using var pdf = PdfDocument.Open(new WordConverter().ConvertToPdf(source, new ConversionOptions()));
+        Assert.Equal("A1B21First source2Second source", Assert.Single(pdf.GetPages()).Text);
+
+        static XElement Note(int id, string text) => new XElement(W + "endnote", new XAttribute(W + "id", id),
+            new XElement(W + "p", new XElement(W + "r", new XElement(W + "endnoteRef")),
+                new XElement(W + "r", new XElement(W + "t", text))));
+    }
+
+    [Fact]
+    public void CachedPageBreakIsIgnoredAndAuthoredPageBreakStillPaginates()
+    {
+        const string body = "<w:p><w:r><w:t>A</w:t><w:lastRenderedPageBreak/><w:t>B</w:t>"
+            + "<w:br w:type='page'/><w:lastRenderedPageBreak/><w:t>C</w:t></w:r></w:p>";
+        byte[] source = TestDocuments.Docx(TestDocuments.Body(body));
+        P1FieldTests.Validate(source);
+        using var pdf = PdfDocument.Open(new WordConverter().ConvertToPdf(source, out var result, new ConversionOptions()));
+        Assert.Empty(result.Diagnostics);
+        Assert.Collection(pdf.GetPages(), page => Assert.Equal("AB", page.Text), page => Assert.Equal("C", page.Text));
     }
 
     private static PdfDocument Export(string directory, string file, ConversionOptions? options = null)

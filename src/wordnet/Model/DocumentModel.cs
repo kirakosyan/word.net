@@ -545,9 +545,10 @@ internal sealed class RunAppearance
     internal string? ThemeShade { get; set; }
     internal bool Underline { get; set; }
     internal bool Strike { get; set; }
+    internal bool Hidden { get; set; }
     internal string? Background { get; set; }
     internal string? VerticalAlignment { get; set; }
-    internal bool HasValues => FontFamily != null || Underline || Strike || Background != null || VerticalAlignment != null;
+    internal bool HasValues => FontFamily != null || Underline || Strike || Hidden || Background != null || VerticalAlignment != null;
     internal RunAppearance Copy() => (RunAppearance)MemberwiseClone();
 }
 

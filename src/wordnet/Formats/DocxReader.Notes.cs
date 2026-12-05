@@ -44,7 +44,7 @@ internal sealed partial class DocxReader
                 if (!noteIds.Add(kind + ":" + label)) throw new InvalidDataException("Docx.Notes: Duplicate note identifier.");
 
                 var reader = new DocxReader(context, noteRelationships)
-                { package = package, mainPart = path, knownParts = knownParts, defaultAlignment = defaultAlignment, defaultRun = defaultRun.Copy(), defaultLayout = defaultLayout.Copy(), defaultStyle = defaultStyle, defaultTableStyle = defaultTableStyle, theme = theme };
+                { package = package, mainPart = path, knownParts = knownParts, defaultAlignment = defaultAlignment, defaultRun = defaultRun.Copy(), defaultLayout = defaultLayout.Copy(), defaultStyle = defaultStyle, defaultCharacterHidden = defaultCharacterHidden, defaultTableStyle = defaultTableStyle, theme = theme };
                 // Definitions are immutable after the main part's setup. Keep note-local state isolated.
                 reader.styles = styles; reader.numbers = numbers; reader.abstracts = abstracts; reader.resolvedStyles = resolvedStyles; reader.tableStyleCache = tableStyleCache;
                 var blocks = new List<DocumentBlock>(); reader.ReadBlocks(note, blocks);

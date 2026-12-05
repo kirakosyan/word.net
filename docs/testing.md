@@ -91,6 +91,10 @@ permanent HTTP errors and hash mismatches fail without trying another server. Of
 `eng/test-prepare-comparison-poi.py` cover rate limits, permanent failures, retry
 exhaustion, mirror fallback and corrupted downloads/caches.
 
+## 1.6.3 Word to PDF regressions
+
+`WordPdfRegressionTests` compares hidden-text output with a visible-only raster and extracts its PDF text. It also checks editable DOCX visibility, endnote definitions stored in different orders, cached breaks and authored page breaks. The existing table, note and binary DOC fixtures remain part of the release suite.
+
 ## 1.6.1 import resource regression suite — #175–#181
 
 `ImportResourceTests` contains independently constructed hostile DOC, DOCX, EPUB,
