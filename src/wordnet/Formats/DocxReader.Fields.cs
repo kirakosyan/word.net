@@ -214,7 +214,9 @@ internal sealed partial class DocxReader
             offset = token.Index + token.Length;
         }
         if (pending != null || !string.IsNullOrWhiteSpace(instruction.Substring(offset))) return Invalid();
-        if (string.IsNullOrEmpty(address)) return fragment == null ? Invalid() : "#" + fragment;
+        // A local-only field is distinct from w:hyperlink/@w:anchor. Keep it outside
+        // the profile so repeated template regions cannot rebind its field reference.
+        if (string.IsNullOrEmpty(address)) return Invalid();
         if (fragment != null && address!.Contains('#')) return Invalid();
         return context.SafeLink(address + (fragment == null ? "" : "#" + fragment));
 

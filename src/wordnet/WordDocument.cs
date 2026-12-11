@@ -225,13 +225,13 @@ public sealed partial class WordDocument
         static long ThemeReferences(TextRun run) => (long)(run.Appearance.ThemeFontAscii?.Length ?? 0) + (run.Appearance.ThemeFontHighAnsi?.Length ?? 0)
             + (run.Appearance.ThemeColor?.Length ?? 0) + (run.Appearance.ThemeTint?.Length ?? 0) + (run.Appearance.ThemeShade?.Length ?? 0);
         var tables = model.Tables.ToArray();
-        long themeReferences = model.Paragraphs.SelectMany(p => p.Runs)
+        long runMetadata = model.Paragraphs.SelectMany(p => p.Runs)
             .Concat(model.Review.Comments.Values.SelectMany(comment => comment.Body).SelectMany(p => p.Runs))
-            .Sum(run => ThemeReferences(run) + (run.PreviousFormat == null ? 0 : ThemeReferences(run.PreviousFormat))
+            .Sum(run => (run.Link?.Length ?? 0) + ThemeReferences(run) + (run.PreviousFormat == null ? 0 : ThemeReferences(run.PreviousFormat))
                 + (run.FieldCache?.Sum(ThemeReferences) ?? 0));
         long reviewMetadata = controlMetadata + model.Styles.Sum(p => (long)p.Key.Length + p.Value.Length)
             + (model.Theme?.Xml.Length ?? 0) + (model.Theme?.Mapping?.Length ?? 0)
-            + themeReferences + tables.Sum(table => (long)(table.BackgroundTheme?.CharacterCount ?? 0)
+            + runMetadata + tables.Sum(table => (long)(table.BackgroundTheme?.CharacterCount ?? 0)
                 + table.Rows.SelectMany(row => row).Sum(cell => (long)(cell.BackgroundTheme?.CharacterCount ?? 0)))
             + model.Paragraphs.SelectMany(p => p.Runs).Where(r => r.Box != null)
                 .Sum(r => (long)r.Box!.AlternativeText.Length + r.Box.AlternativeTitle.Length)

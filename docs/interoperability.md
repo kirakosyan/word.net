@@ -50,7 +50,7 @@ cooperative checkpoints; host isolation supplies hard deadlines and RSS limits.
 
 `WordConverter.CanPreview` and editing sessions use the same reader list, including DOTX, ODT and OTT. SVG uses managed layout. PNG requires `wordnet.Ocr`. Direct conversion still uses the [format pair table](../README.md#supported-formats). Managed, untagged PDF 1.7 draws single underline, strike and RGB run shading on ordinary horizontal text, including wrapped lines and cells. Native typography, tagged/archive combinations and XPS retain their separate limits.
 
-A DOCX HYPERLINK field may carry a simple bookmark switch with up to 256 letters, digits, underscores, hyphens or periods. An external address keeps its fragment. Ambiguous targets receive a link loss. The accepted-state reader removes deleted rows before indexing surviving headers and cells. Deletion with vertical merges or protected row controls fails explicitly.
+A DOCX HYPERLINK field with an absolute HTTP, HTTPS or mailto address may carry a simple bookmark switch with up to 256 letters, digits, underscores, hyphens or periods. An external address keeps its fragment. Ambiguous targets and local-only HYPERLINK fields receive a link loss. Ordinary internal Word hyperlink anchors remain separate. The accepted-state reader removes deleted rows before indexing surviving headers and cells. Deletion with vertical merges or protected row controls fails explicitly.
 
 ## Safe HTML input
 

@@ -216,6 +216,20 @@ public sealed class ReliableExportTests
     }
 
     [Fact]
+    public void PolicyStopsAmbiguousLinksAndEditingCountsTargetsAcrossOperations()
+    {
+        byte[] data = Doc("<w:p>" + Field("HYPERLINK \"https://example.org/a#one\" \\l \"two\"", "Label") + "</w:p>");
+        var options = Best;
+        options.LossPolicy = ConversionLossPolicy.Reject("Link.UnsupportedTarget");
+        Assert.Contains("Link.UnsupportedTarget", Assert.Throws<NotSupportedException>(() => Export(data, F.Docx, F.Html, options)).Message, StringComparison.Ordinal);
+        var document = WordDocument.Create(new ConversionOptions(maximumCharacters: 32));
+        var runs = new[] { DocumentText.Hyperlink("Label", "https://example.org/a") };
+        document.AddParagraph(runs, cancellationToken: Token);
+        Assert.Throws<InvalidDataException>(() => document.AddParagraph(runs, cancellationToken: Token));
+        Assert.Equal("https://example.org/a", Assert.Single(Assert.Single(document.Paragraphs).Runs).LinkTarget);
+    }
+
+    [Fact]
     public void PolicyRejectsInheritedAndLateFindingsWithoutWriting()
     {
         var doc = WordDocument.Create(Best);
