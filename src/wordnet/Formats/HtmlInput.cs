@@ -45,8 +45,8 @@ internal static class HtmlInput
                 int brace = piece.IndexOf('{');
                 if (brace < 0 || piece.IndexOf('{', brace + 1) >= 0 || piece.Contains('@'))
                 {
-                    if (piece.IndexOf("visibility", StringComparison.OrdinalIgnoreCase) >= 0
-                        || piece.IndexOf("display", StringComparison.OrdinalIgnoreCase) >= 0) throw VisibilityError();
+                    string unsupported = piece.ToLowerInvariant();
+                    if (unsupported.Contains("visibility") || unsupported.Contains("display")) throw VisibilityError();
                     CssLoss(context); continue;
                 }
                 var values = Declarations(piece.Substring(brace + 1), context);
