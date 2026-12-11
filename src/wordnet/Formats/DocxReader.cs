@@ -250,7 +250,7 @@ internal sealed partial class DocxReader
                 }
             }
         }
-        if (defaultCharacterStyle != null && context.Destination is (DocumentFormat.Pdf or DocumentFormat.Docx or DocumentFormat.Dotx))
+        if (defaultCharacterStyle != null)
         {
             // Resolve only visibility here; other default character-style properties have their own fidelity policies.
             var visited = new HashSet<string>(StringComparer.Ordinal);
@@ -296,7 +296,8 @@ internal sealed partial class DocxReader
             }
             else if (element.Name == W + "tbl")
             {
-                blocks.Add(ReadTable(element));
+                if (ReadTable(element) is not TableBlock table) continue;
+                blocks.Add(table);
                 AttachBookmarks(pendingBookmarks, new[] { blocks[blocks.Count - 1] }, true);
             }
             else if (element.Name == W + "sectPr")
@@ -532,13 +533,14 @@ internal sealed partial class DocxReader
         }
     }
 
-    private TableBlock ReadTable(XElement element)
+    private TableBlock? ReadTable(XElement element)
     {
         using var location = context.At(XmlSourceLocation.Create(element, mainPart));
         var table = new TableBlock(context) { Location = context.Location };
         var pendingTableBookmarks = new List<TextRun>();
         ReadTableGeometry(element, table);
         bool reportedShadingConflict = false;
+        bool removedRows = false;
         foreach (XElement child in TableContents(element))
         {
             context.CheckCancellation();
@@ -555,6 +557,19 @@ internal sealed partial class DocxReader
             }
 
             using var rowLocation = context.At(XmlSourceLocation.Create(child, mainPart));
+            XElement? rowProperties = child.Element(W + "trPr");
+            if (child.Elements(W + "trPr").Skip(1).Any())
+                throw new InvalidDataException("Review.Structure: Duplicate row properties.");
+            string? rowRevision = ReadStructuralRevision(rowProperties, "row");
+            if (!context.PreserveReview && rowProperties?.Element(W + "del") != null)
+            {
+                // Decide before reserving row indices, copying header flags or reading any cells.
+                if (rowControls.ContainsKey(child) || typedRowControls.ContainsKey(child)
+                    || !removedRows && element.Descendants(W + "vMerge").Any())
+                    throw new NotSupportedException("Review.Structure: Deleted rows combined with row controls or vertical merges cannot be safely accepted.");
+                removedRows = true;
+                continue;
+            }
             if (rowControls.TryGetValue(child, out TemplateControl? control)) table.RowControls.Add(table.Rows.Count, control);
             if (typedRowControls.TryGetValue(child, out int rowControl)) table.TypedRowControls.Add(table.Rows.Count, rowControl);
             var cells = new List<TableCell>();
@@ -576,7 +591,7 @@ internal sealed partial class DocxReader
                         if (rule is not "atLeast" and not "exact" and not "auto") throw new InvalidDataException("Docx.RowHeight: Invalid height rule.");
                         if (rule != "auto") table.RowHeights.Add(table.Rows.Count, (Integer(height, W + "val", 0, 31680) / 20.0, rule == "exact"));
                     }
-                    if (rowChild.Elements().Any(property => property.Name != W + "trHeight" && property.Name != W + "tblHeader" && property.Name != W + "cantSplit" && property.Name != W + "gridBefore" && property.Name != W + "gridAfter" && !(context.PreserveReview && (property.Name == W + "ins" || property.Name == W + "del"))))
+                    if (rowChild.Elements().Any(property => property.Name != W + "trHeight" && property.Name != W + "tblHeader" && property.Name != W + "cantSplit" && property.Name != W + "gridBefore" && property.Name != W + "gridAfter" && property.Name != W + "ins" && property.Name != W + "del"))
                     {
                         context.Loss("Docx.TableFormatting", "Table row formatting is not retained.");
                     }
@@ -619,7 +634,8 @@ internal sealed partial class DocxReader
                     }
                     if (content.Name == W + "tbl")
                     {
-                        TableBlock nested = ReadTable(content); cell.Content.Add(nested);
+                        if (ReadTable(content) is not TableBlock nested) continue;
+                        cell.Content.Add(nested);
                         AttachBookmarks(pendingBookmarks, new[] { nested }, true);
                         cell.Paragraphs.AddRange(nested.Rows.SelectMany(r => r).SelectMany(c => c.Paragraphs));
                         continue;
@@ -639,8 +655,6 @@ internal sealed partial class DocxReader
                 cells.Add(cell);
             }
 
-            XElement? rowProperties = child.Element(W + "trPr");
-            string? rowRevision = ReadStructuralRevision(rowProperties, "row");
             if (rowRevision != null) table.RowRevisions.Add(table.Rows.Count, rowRevision);
             Omitted("gridBefore", true); Omitted("gridAfter", false);
             table.Rows.Add(cells);
@@ -655,6 +669,7 @@ internal sealed partial class DocxReader
             }
         }
 
+        if (removedRows && table.Rows.Count == 0) return null;
         if (table.HasTableBorders && (!element.Ancestors(W + "body").Any() || element.Ancestors(W + "txbxContent").Any()))
             context.Loss("Table.BorderStory", "Table borders outside the ordinary document body are not independently qualified.");
         if (table.HasTableShading && (!element.Ancestors(W + "body").Any() || element.Ancestors(W + "txbxContent").Any()))
@@ -1051,7 +1066,7 @@ internal sealed partial class DocxReader
                 style.Appearance.Underline = value != "none";
                 if (value is not "none" and not "single") context.Loss("Docx.Underline", "Unsupported underline decoration uses a single line.");
             }
-            else if (property.Name == W + "vanish" && context.Destination is (DocumentFormat.Pdf or DocumentFormat.Docx or DocumentFormat.Dotx)
+            else if (property.Name == W + "vanish"
                 && (properties.Parent?.Name == W + "style" || properties.Parent?.Name == W + "r" || properties.Parent?.Name == W + "rPrDefault"))
             {
                 bool on = IsOn(property);

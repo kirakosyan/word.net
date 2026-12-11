@@ -4,14 +4,15 @@
     <RootNamespace>WordNet.Ocr</RootNamespace>
     <AssemblyName>wordnet.Ocr</AssemblyName>
     <PackageId>wordnet.Ocr</PackageId>
-    <Version>1.6.3</Version>
+    <Version>1.7.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <RepositoryUrl>https://github.com/kirakosyan/word.net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <Description>Optional native PDF import, local English OCR, Arabic typography and PNG preview providers for wordnet. Managed document export does not require this package.</Description>
-    <PackageReleaseNotes>Honor hidden text during DOCX-to-PDF export, print endnotes in reference order and ignore cached page-break markers. Includes fixed-table, footnote, theme-fill and content-control improvements. See the 1.6.3 release notes.</PackageReleaseNotes>
+    <Description>Optional PDF reader and native rendering provider for wordnet. Import digital PDFs, recognize printed English scans with local Tesseract 5 and eng.traineddata, render PNG previews and enable native typography on supported Windows and Linux systems.</Description>
+    <PackageTags>wordnet;pdf;docx;ocr;tesseract;english;png;preview;typography;harfbuzz;dotnet</PackageTags>
+    <PackageReleaseNotes>Pairs with wordnet 1.7.0 for PDF import, local English OCR and PNG previews, including DOTX, ODT and OTT inputs. OCR still requires a local Tesseract library and English language data.</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

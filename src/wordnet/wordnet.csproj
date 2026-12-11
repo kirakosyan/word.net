@@ -5,12 +5,12 @@
     <AssemblyName>wordnet</AssemblyName>
     <IsPackable>true</IsPackable>
     <PackageId>wordnet</PackageId>
-    <Version>1.6.3</Version>
+    <Version>1.7.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <Authors>Armen Kirakosyan</Authors>
-    <Description>Bounded Word conversion, document editing and templates for .NET. DOC/DOCX exchanges with PDF, HTML, RTF, Markdown, text and ebooks; XPS output, semantic PDF, previews and optional local English OCR. Explicit fidelity diagnostics.</Description>
-    <PackageTags>word;docx;doc;pdf;html;rtf;markdown;epub;mobi;azw3;xps;converter;templates;ocr;tesseract;dotnet;csharp;cross-platform</PackageTags>
-    <PackageReleaseNotes>Honor hidden text during DOCX-to-PDF export, print endnotes in reference order and ignore cached page-break markers. Includes fixed-table, footnote, theme-fill and content-control improvements. See the 1.6.3 release notes.</PackageReleaseNotes>
+    <Description>Create, edit and convert DOCX and DOC documents in .NET without Microsoft Office. Build reports, fill templates, inspect fidelity and export PDF, HTML, Markdown, RTF, text, ebooks or XPS. PDF input and scanned English OCR use the optional wordnet.Ocr provider.</Description>
+    <PackageTags>word;docx;doc;pdf;html;odt;rtf;markdown;epub;mobi;azw3;xps;converter;templates;mail-merge;ocr;dotnet;csharp</PackageTags>
+    <PackageReleaseNotes>Build reports with page fields, headers, footers, links and fixed tables. Set diagnostic policies before export. Improves revision handling, HTML visibility, table captions, line breaks, PDF decoration and DOTX/ODT/OTT previews.</PackageReleaseNotes>
     <PackageProjectUrl>https://github.com/kirakosyan/word.net</PackageProjectUrl>
     <RepositoryUrl>https://github.com/kirakosyan/word.net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>

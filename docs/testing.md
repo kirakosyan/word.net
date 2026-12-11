@@ -12,6 +12,10 @@ combine Word-derived placeholders with fragment copying and retained or decided
 text revisions with composition. Both the complete source suites and the
 historical release counts below identify which build they exercised.
 
+## 1.7.0 export and authoring
+
+`ReliableExportTests` uses original inline HTML and OOXML inputs plus the existing `color-grid.png` test resource. Run it with `dotnet test tests/wordnet.Conversion.Tests -c Release -f net10.0 --filter FullyQualifiedName~ReliableExportTests`. It covers deletion at every row position and header accounting, hidden siblings and overrides, caption order, whitespace, line breaks across styled runs and merge fields. It checks exact link destinations in DOCX relationships and PDF annotations. Open XML SDK validation and PdfPig check both [from-scratch recipes](../examples/WordNet.Automation/AutomationRecipes.cs). The decoration test uses embedded fonts, extracted baselines and independent Skia raster samples across wrapping and a table cell. SVG paths and decoded PNG pixels are checked alongside PDF page counts. These cases do not establish general browser or Word rendering parity.
+
 ## Development content controls
 
 The control tests validate editable DOCX with the Open XML SDK, inspect glossary

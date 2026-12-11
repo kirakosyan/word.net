@@ -509,6 +509,14 @@ For a PDF destination, `Plan.PdfOptionsMissing`, `Plan.PdfOptionsInvalid`,
 predictions from supplied options. Their source phase is null: no writer ran, and
 unperformed destination, layout and validation checks remain unknown.
 
+## Export policy in 1.7.0
+
+`ConversionOptions.LossPolicy` defaults to null. `ConversionLossPolicy.AllowOnly("Font.Substituted")` blocks every other warning. `Reject("Text.Formatting", "Revisions.Accepted")` blocks listed codes. `AlsoReject` adds exact codes, including information reports, to either policy. Codes are case-sensitive and copied at construction. These restrictions cannot relax Strict. A blocked conversion or session save throws `Policy.Rejected` before copying staged output. An earlier Strict failure can still throw its original code. This is separate from the template compatibility plan.
+
+`Inspect` collects `PolicyRejections` and `WouldRejectPolicy` independently from `WouldRejectStrict`. `Coverage` distinguishes partial supported-model checks for content, recognized links, OOXML revision markers and appearance from unassessed stages. Layout requires opt-in. Serialization remains unassessed. `LinkedRuns` counts retained link runs before destination handling. TXT formatting and table losses now appear in the destination phase once per affected paragraph or table. See [safe export](safe-export.md).
+
+`Html.HiddenContent` records an omitted hidden subtree. `Html.Visibility` stops ambiguous visibility processing. `Table.Caption` reports retention as adjacent content. `Review.Structure` rejects invalid structural markers and unsupported deleted-row combinations. `Formatting.HiddenText` means hidden text is omitted for destinations without visibility support. Editable DOCX and DOTX retain the property. PDF omits ordinary hidden runs during preparation.
+
 ## Inspect before conversion
 
 `WordConverter.Inspect` and `InspectAsync` consume input from the current position,

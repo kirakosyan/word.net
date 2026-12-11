@@ -36,7 +36,7 @@ public sealed partial class WordConverter : IDocumentConverter
         ? sourceFormat == DocumentFormat.Docx && destinationFormat == DocumentFormat.Odt || sourceFormat == DocumentFormat.Odt && destinationFormat == DocumentFormat.Docx
         :
         sourceFormat != destinationFormat &&
-        ((IsWord(sourceFormat) && (IsReadable(destinationFormat) || destinationFormat is DocumentFormat.Xps or DocumentFormat.Html))
+        ((IsWord(sourceFormat) && (IsReadable(destinationFormat) || destinationFormat == DocumentFormat.Xps))
         || (IsWord(destinationFormat) && IsReadable(sourceFormat)));
 
     private static bool IsWord(DocumentFormat format) => format is DocumentFormat.Doc or DocumentFormat.Docx;
@@ -81,7 +81,10 @@ public sealed partial class WordConverter : IDocumentConverter
         result = Convert(source, output, DocumentFormat.Docx, destination, options ?? new ConversionOptions());
         return output.ToArray();
     }
-    private static bool IsReadable(DocumentFormat format) => format is DocumentFormat.Doc or DocumentFormat.Docx or DocumentFormat.Text or DocumentFormat.Markdown or DocumentFormat.Epub or DocumentFormat.Pdf or DocumentFormat.Mobi or DocumentFormat.Azw3 or DocumentFormat.Html or DocumentFormat.Rtf;
+    /// <summary>Returns whether the format has a reader for document sessions and page previews. PDF input and PNG previews require the optional provider.</summary>
+    public static bool CanPreview(DocumentFormat format) => IsReadable(format);
+
+    internal static bool IsReadable(DocumentFormat format) => format is DocumentFormat.Dotx or DocumentFormat.Odt or DocumentFormat.Ott or DocumentFormat.Doc or DocumentFormat.Docx or DocumentFormat.Text or DocumentFormat.Markdown or DocumentFormat.Epub or DocumentFormat.Pdf or DocumentFormat.Mobi or DocumentFormat.Azw3 or DocumentFormat.Html or DocumentFormat.Rtf;
 
     /// <inheritdoc />
     public void Convert(Stream source, Stream destination, DocumentFormat sourceFormat, DocumentFormat destinationFormat) =>
@@ -105,9 +108,10 @@ public sealed partial class WordConverter : IDocumentConverter
         Copy(source, input, context, options.MaximumInputBytes);
         using var output = new BoundedMemoryStream(options.MaximumOutputBytes);
         Execute(input, output, sourceFormat, destinationFormat, context);
+        ConversionResult result = context.Result(output.Length);
         output.Position = 0;
         Copy(output, destination, context);
-        return context.Result(output.Length);
+        return result;
     }
 
     /// <inheritdoc />
@@ -124,6 +128,7 @@ public sealed partial class WordConverter : IDocumentConverter
 
         using var output = new BoundedMemoryStream(options.MaximumOutputBytes);
         Execute(input, output, sourceFormat, destinationFormat, context);
+        ConversionResult result = context.Result(output.Length);
         output.Position = 0;
         while ((count = output.Read(buffer, 0, buffer.Length)) != 0)
         {
@@ -135,7 +140,7 @@ public sealed partial class WordConverter : IDocumentConverter
 #endif
         }
 
-        return context.Result(output.Length);
+        return result;
     }
 
     private void Validate(Stream source, Stream destination, DocumentFormat from, DocumentFormat to, ConversionOptions options)

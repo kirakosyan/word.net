@@ -28,7 +28,7 @@ public sealed partial class WordDocument
     {
         Guard.NotNull(source, nameof(source));
         if (!source.CanRead) throw new ArgumentException("The source must be readable.", nameof(source));
-        if (format == DocumentFormat.Xps || !EditingFormat(format)) throw new NotSupportedException("Editing.InputFormat: This format has no supported document reader.");
+        if (!WordConverter.IsReadable(format)) throw new NotSupportedException("Editing.InputFormat: This format has no supported document reader.");
         options ??= new ConversionOptions();
         var context = new ConversionContext(options, cancellationToken) { Destination = DocumentFormat.Docx, Editing = true };
         using var input = new BoundedMemoryStream(options.MaximumInputBytes);
@@ -145,7 +145,7 @@ public sealed partial class WordDocument
     {
         Guard.NotNull(destination, nameof(destination));
         if (!destination.CanWrite) throw new ArgumentException("The destination must be writable.", nameof(destination));
-        if (!EditingFormat(format)) throw new ArgumentOutOfRangeException(nameof(format));
+        if (format != DocumentFormat.Xps && !WordConverter.IsReadable(format)) throw new ArgumentOutOfRangeException(nameof(format));
         lock (gate)
         {
             using var operation = BeginOperation();
@@ -158,8 +158,9 @@ public sealed partial class WordDocument
             using var output = new BoundedMemoryStream(context.Options.MaximumOutputBytes);
             Write(copy, output, format, context); output.Position = 0;
             if ((format is DocumentFormat.Docx or DocumentFormat.Dotx) && copy.Controls.HasControls) ControlDisplay.CheckArchive(output, context);
+            ConversionResult result = context.Result(output.Length);
             Transfer(output, destination, context, context.Options.MaximumOutputBytes);
-            return context.Result(output.Length);
+            return result;
         }
     }
 
@@ -256,9 +257,6 @@ public sealed partial class WordDocument
         if (objects != null) { ObjectSafety.Owners(model, context); objects.Finish(model.CharacterCount + reviewMetadata, bytes + nodes * 64L); }
         foreach (TableBlock table in tables) TableValidation.Validate(table, context);
     }
-    private static bool EditingFormat(DocumentFormat format) => format is DocumentFormat.Doc or DocumentFormat.Docx or DocumentFormat.Dotx or DocumentFormat.Odt or DocumentFormat.Ott or DocumentFormat.Pdf
-        or DocumentFormat.Markdown or DocumentFormat.Text or DocumentFormat.Azw3 or DocumentFormat.Epub or DocumentFormat.Mobi
-        or DocumentFormat.Xps or DocumentFormat.Html or DocumentFormat.Rtf;
     private static void AddRuns(List<TextRun> destination, IEnumerable<DocumentText> runs, ConversionContext context)
     {
         int characters = 0, count = 0;
@@ -273,6 +271,14 @@ public sealed partial class WordDocument
             if (f.FontFamily != null) { CheckText(f.FontFamily, context); if (f.FontFamily.Length > 256) throw new ArgumentException("Font-family names exceed the supported bound.", nameof(runs)); }
             if (f.FontSize.HasValue && !(f.FontSize > 0 && f.FontSize <= 1584)) throw new ArgumentOutOfRangeException(nameof(runs), "Invalid font size.");
             if (f.Color != null && (f.Color.Length != 6 || f.Color.Any(c => !Uri.IsHexDigit(c)))) throw new ArgumentException("Colors must be six-digit RGB.", nameof(runs));
+            if (f.HighlightColor != null && (f.HighlightColor.Length != 6 || f.HighlightColor.Any(c => !Uri.IsHexDigit(c))))
+                throw new ArgumentException("Highlight colors must be six-digit RGB.", nameof(runs));
+            if (value.LinkTarget != null)
+            {
+                CheckText(value.LinkTarget, context);
+                characters = checked(characters + value.LinkTarget.Length);
+                context.CheckCharacters(characters);
+            }
             if (value.Image != null)
             {
                 CheckText(value.Image.AlternativeText, context);
@@ -280,8 +286,8 @@ public sealed partial class WordDocument
             }
             DocumentImage? image = value.Image == null ? null : DocumentImage.Read(value.Image.Bytes, value.Image.Width, value.Image.Height, value.Image.AlternativeText, context);
             if (image != null) image.Decorative = value.Image!.Decorative;
-            destination.Add(new TextRun(value.Text, f.Bold, f.Italic, fontSize: f.FontSize, color: f.Color?.ToUpperInvariant(), image: image,
-                appearance: new RunAppearance { FontFamily = f.FontFamily, Underline = f.Underline }));
+            destination.Add(new TextRun(value.Text, f.Bold, f.Italic, link: value.LinkTarget, fieldInstruction: value.Field, fontSize: f.FontSize, color: f.Color?.ToUpperInvariant(), image: image,
+                appearance: new RunAppearance { FontFamily = f.FontFamily, Underline = f.Underline, Strike = f.Strikethrough, Background = f.HighlightColor?.ToUpperInvariant() }));
         }
     }
     private static DocumentText Snapshot(TextRun r) => r.Image == null ? new DocumentText(r.Text, new TextFormatting
@@ -291,8 +297,12 @@ public sealed partial class WordDocument
         FontSize = r.FontSize,
         Color = r.Color,
         FontFamily = r.Appearance.FontFamily,
-        Underline = r.Appearance.Underline
-    }) : new DocumentText(new TemplateImage(r.Image.Bytes, r.Image.FrameWidth, r.Image.FrameHeight, r.Image.AlternativeText, r.Image.Decorative));
+        Underline = r.Appearance.Underline,
+        Strikethrough = r.Appearance.Strike,
+        HighlightColor = r.Appearance.Background
+    })
+    { LinkTarget = r.Link, Field = r.FieldInstruction is "PAGE" or "NUMPAGES" ? r.FieldInstruction : null }
+        : new DocumentText(new TemplateImage(r.Image.Bytes, r.Image.FrameWidth, r.Image.FrameHeight, r.Image.AlternativeText, r.Image.Decorative)) { LinkTarget = r.Link };
     private static void CheckText(string text, ConversionContext context)
     {
         Guard.NotNull(text, nameof(text));

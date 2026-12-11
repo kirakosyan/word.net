@@ -70,8 +70,7 @@ internal sealed partial class DocxReader
         }
         if (DocumentFields.Kind(instruction) == "HYPERLINK")
         {
-            Match match = Regex.Match(instruction, "^\\s*HYPERLINK\\s+(?:\"([^\"]*)\"|(\\S+))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-            string? link = match.Success ? context.SafeLink(match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value) : null;
+            string? link = FieldTarget(instruction);
             foreach (var cached in result)
             {
                 TextRun run = cached.Run;
@@ -176,6 +175,53 @@ internal sealed partial class DocxReader
             XAttribute[] attributes = element.Attributes().Take(4).ToArray();
             return attributes.Length <= 3 && attributes.All(attribute => attribute.IsNamespaceDeclaration
                 || attribute.Name == W + "fldCharType" || allowDirty && attribute.Name == W + "dirty");
+        }
+    }
+
+    private string? FieldTarget(string instruction)
+    {
+        string? address = null, fragment = null, pending = null;
+        int offset = 0;
+        foreach (Match token in Regex.Matches(instruction, @"\G\s*(?:""([^""]*)""|([^\s""]+))",
+            RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
+        {
+            context.CheckCancellation();
+            string value = token.Groups[1].Success ? token.Groups[1].Value : token.Groups[2].Value;
+            if (offset != 0)
+            {
+                if (pending != null)
+                {
+                    if (pending == @"\l")
+                    {
+                        if (fragment != null || value.Length == 0 || value.Length > 256
+                            || value.Any(c => !char.IsLetterOrDigit(c) && c is not ('_' or '-' or '.'))) return Invalid();
+                        fragment = value;
+                    }
+                    pending = null;
+                }
+                else if (value.Length > 0 && value[0] == '\\')
+                {
+                    switch (value.ToLowerInvariant())
+                    {
+                        case @"\l": case @"\o": case @"\t": pending = value.ToLowerInvariant(); break;
+                        case @"\n": break;
+                        default: return Invalid();
+                    }
+                }
+                else if (address == null) address = value;
+                else return Invalid();
+            }
+            offset = token.Index + token.Length;
+        }
+        if (pending != null || !string.IsNullOrWhiteSpace(instruction.Substring(offset))) return Invalid();
+        if (string.IsNullOrEmpty(address)) return fragment == null ? Invalid() : "#" + fragment;
+        if (fragment != null && address!.Contains('#')) return Invalid();
+        return context.SafeLink(address + (fragment == null ? "" : "#" + fragment));
+
+        string? Invalid()
+        {
+            context.Loss("Link.UnsupportedTarget", "An ambiguous hyperlink field or unsupported bookmark retains only its cached content.");
+            return null;
         }
     }
 }
