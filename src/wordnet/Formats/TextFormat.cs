@@ -62,12 +62,10 @@ internal static class TextFormat
 
             if (block is ParagraphBlock paragraph)
             {
-                CheckFormatting(paragraph, context);
                 output.Append(Label(paragraph) + paragraph.Text);
             }
             else if (block is TableBlock table)
             {
-                context.Loss("Text.TableStructure", "Table structure becomes tab-separated rows in plain text.");
                 for (int row = 0; row < table.Rows.Count; row++)
                 {
                     if (row > 0)
@@ -75,7 +73,6 @@ internal static class TextFormat
                         output.Append('\n');
                     }
 
-                    foreach (ParagraphBlock p in table.Rows[row].SelectMany(c => c.Paragraphs)) CheckFormatting(p, context);
                     output.Append(string.Join("\t", table.Rows[row].Select(cell => string.Join("\n", cell.Paragraphs.Select(p => Label(p) + p.Text)))));
                 }
             }
@@ -83,14 +80,5 @@ internal static class TextFormat
 
         return output.ToString();
         string Label(ParagraphBlock p) => p.List == null ? "" : new string(' ', p.List.Level * 2) + counter.Label(p.List) + " ";
-    }
-
-    private static void CheckFormatting(ParagraphBlock paragraph, ConversionContext context)
-    {
-        if (paragraph.HeadingLevel != 0 || paragraph.IsCodeBlock || paragraph.Alignment != ParagraphAlignment.Left
-            || paragraph.Runs.Any(run => run.Bold || run.Italic || run.Code || run.Link != null))
-        {
-            context.Loss("Text.Formatting", "Plain text cannot preserve headings, alignment, emphasis, code styling or hyperlink targets.");
-        }
     }
 }

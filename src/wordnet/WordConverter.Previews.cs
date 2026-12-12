@@ -22,7 +22,7 @@ public sealed partial class WordConverter
         ConversionOptions? options = null, CancellationToken cancellationToken = default)
     {
         Guard.NotNull(source, nameof(source)); if (!source.CanRead) throw new ArgumentException("Input must be readable.", nameof(source));
-        if (!IsReadable(sourceFormat)) throw new NotSupportedException("Preview.InputFormat: This format has no reader.");
+        if (!CanPreview(sourceFormat)) throw new NotSupportedException("Preview.InputFormat: This format has no reader.");
         preview ??= new PreviewOptions(); options ??= new ConversionOptions();
         PreviewFormat format = preview.Format; int dpi = preview.Dpi; long pixelLimit = preview.MaximumPixels;
         ValidatePreview(preview, options);

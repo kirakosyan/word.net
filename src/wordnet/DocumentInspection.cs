@@ -67,8 +67,12 @@ public sealed class DocumentFeatures
 public sealed class DocumentInspection
 {
     internal DocumentInspection(long bytes, int characters, DocumentFeatures features, ConversionResult result, bool layout, bool strict,
-        int? archiveEntries, long? expandedBytes, long imagePixels)
+        int? archiveEntries, long? expandedBytes, long imagePixels, IReadOnlyList<string> rejected,
+        DocumentFormat source, DocumentFormat destination, int linkedRuns)
     {
+        PolicyRejections = rejected;
+        LinkedRuns = linkedRuns;
+        Coverage = new InspectionCoverage(source, destination, layout);
         InputBytes = bytes; Characters = characters; Features = features; Diagnostics = result.Diagnostics;
         PageCount = result.Metrics.PageCount; Fonts = result.Metrics.FontsUsed;
         LayoutPerformed = layout; WouldRejectStrict = strict;
@@ -96,4 +100,12 @@ public sealed class DocumentInspection
     public bool LayoutPerformed { get; }
     /// <summary>Gets whether an observed loss or rejected glyph/geometry condition would reject Strict conversion.</summary>
     public bool WouldRejectStrict { get; }
+    /// <summary>Gets whether a finding observed so far is blocked by the configured loss policy independently of Strict.</summary>
+    public bool WouldRejectPolicy => PolicyRejections.Count != 0;
+    /// <summary>Gets distinct blocked codes in observation order. A writer can still discover other findings.</summary>
+    public IReadOnlyList<string> PolicyRejections { get; }
+    /// <summary>Gets retained runs with link targets before destination analysis, including image links.</summary>
+    public int LinkedRuns { get; }
+    /// <summary>Gets the scope of checks performed, including unassessed stages.</summary>
+    public InspectionCoverage Coverage { get; }
 }

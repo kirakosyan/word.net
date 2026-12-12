@@ -6,8 +6,33 @@ namespace WordNet.Internal;
 
 internal static class FidelityChecks
 {
+    // Normalize only the detached export copy. Live editing ranges continue to count UTF-16 source units.
+    private static void NormalizeBreaks(ParagraphBlock paragraph)
+    {
+        bool previousCr = false;
+        for (int i = 0; i < paragraph.Runs.Count; i++)
+        {
+            TextRun run = paragraph.Runs[i];
+            if (run.Image != null || run.Box != null || run.Object != null || run.Note != null || run.FieldInstruction != null)
+            { previousCr = false; continue; }
+            string text = run.Text;
+            if (text.Length == 0) continue;
+            bool skipLf = previousCr && text[0] == '\n';
+            previousCr = text[text.Length - 1] == '\r';
+            if (!skipLf && text.IndexOf('\r') < 0) continue;
+            if (skipLf) text = text.Substring(1);
+            paragraph.Runs[i] = run.WithText(text.Replace("\r\n", "\n").Replace('\r', '\n'));
+        }
+    }
+
     internal static void Destination(DocumentModel model, DocumentFormat format, ConversionContext context)
     {
+        if (context.Editing)
+            foreach (ParagraphBlock paragraph in model.Paragraphs)
+            {
+                context.CheckCancellation();
+                NormalizeBreaks(paragraph);
+            }
         if (format is not (DocumentFormat.Docx or DocumentFormat.Dotx))
             foreach (ParagraphBlock paragraph in model.Paragraphs)
             {
@@ -17,7 +42,8 @@ internal static class FidelityChecks
                 else if (paragraph.Runs.Any(run => run.Appearance.Hidden))
                 {
                     using var location = context.At(paragraph.Location);
-                    context.Loss("Formatting.HiddenText", "This output does not preserve the hidden-text property.");
+                    context.Loss("Formatting.HiddenText", "Hidden text is omitted because this output cannot preserve its visibility.");
+                    paragraph.Runs.RemoveAll(run => run.Appearance.Hidden);
                 }
             }
         if (context.HasGradient) GradientBudget.Check(model, context);
@@ -154,7 +180,11 @@ internal static class FidelityChecks
             if (format is not DocumentFormat.Pdf and not DocumentFormat.Xps) LossAt(tables.Where(t => t.HasTableShading || t.HasTableBorders || t.Rows.SelectMany(r => r).Any(c => c.Background != null || c.Borders.Count > 0 || c.VerticalAlignment != "top")).Select(t => t.Location),
                 "Table.Decoration", "This output profile omits cell shading, borders and vertical alignment while retaining cell content.");
             if (format != DocumentFormat.Rtf) LossAt(paragraphs.Where(p => p.Runs.Any(r => r.Appearance.HasValues
-                && (format is not DocumentFormat.Pdf and not DocumentFormat.Xps || r.Appearance.Underline && !(r.ControlDisplay && !context.Typography.Enabled && context.Options.Pdf.Accessibility == PdfAccessibility.None && context.Options.Pdf.Conformance == PdfConformance.Pdf17) || r.Appearance.Strike || r.Appearance.Background != null || r.Appearance.VerticalAlignment != null))).Select(p => p.Location),
+                && (format is not DocumentFormat.Pdf and not DocumentFormat.Xps || r.Appearance.VerticalAlignment != null
+                    || (r.Appearance.Underline || r.Appearance.Strike || r.Appearance.Background != null)
+                        && !(format == DocumentFormat.Pdf && ContentProfiles.ManagedFixedOutput(context) && r.Image == null && r.Box == null && r.Object == null)
+                        && !(r.ControlDisplay && r.Appearance.Underline && !r.Appearance.Strike && r.Appearance.Background == null
+                            && ContentProfiles.ManagedFixedOutput(context, pdfOptionsForAllFormats: true))))).Select(p => p.Location),
                 "Formatting.RunAppearance", "This output profile does not retain requested font families or additional text decoration.");
         }
         if (format is not DocumentFormat.Docx and not DocumentFormat.Dotx and not DocumentFormat.Pdf and not DocumentFormat.Xps and not DocumentFormat.Html)
@@ -215,7 +245,15 @@ internal static class FidelityChecks
         }
         if (format is DocumentFormat.Text or DocumentFormat.Markdown)
         {
-            LossAt(paragraphs.Where(p => p.Runs.Any(r => r.FontSize.HasValue || r.Color != null)).Select(p => p.Location), format == DocumentFormat.Text ? "Text.Formatting" : "Markdown.RunAppearance", "Font sizes and colors are not represented in this text format.");
+            if (format == DocumentFormat.Text)
+            {
+                LossAt(paragraphs.Where(p => p.HeadingLevel != 0 || p.IsCodeBlock || p.Alignment != ParagraphAlignment.Left
+                    || p.Runs.Any(r => r.FontSize.HasValue || r.Color != null || r.Bold || r.Italic || r.Code || r.Link != null)).Select(p => p.Location),
+                    "Text.Formatting", "Plain text cannot preserve headings, alignment, emphasis, code styling, fonts, colors or hyperlink targets.");
+                LossAt(tables.Select(t => t.Location), "Text.TableStructure", "Table structure becomes tab-separated rows in plain text.");
+            }
+            else LossAt(paragraphs.Where(p => p.Runs.Any(r => r.FontSize.HasValue || r.Color != null)).Select(p => p.Location),
+                "Markdown.RunAppearance", "Font sizes and colors are not represented in this text format.");
             LossAt(tables.Where(t => t.LeftIndent != 0 || t.Width.HasValue || t.ColumnWidths.Any(w => w > 0) || t.Rows.SelectMany(r => r).Any(c => c.CellWidth.HasValue || c.Padding != null)).Select(t => t.Location), "Table.Geometry", "This text format cannot retain table widths and cell padding.");
             LossAt(paragraphs.Where(p => p.List != null).Select(p => p.Location), "List.Structure", "Editable list numbering becomes literal labels in this text profile.");
         }

@@ -96,6 +96,26 @@ internal static partial class EbookContent
 
     private static void ReadBlocks(INode parent, DocumentModel model, ConversionContext context, Func<IElement, DocumentImage?>? imageReader = null, ListItem? list = null, IEnumerable<INode>? nodes = null)
     {
+        if (context.HtmlImport && nodes == null && parent is IElement container
+            && container.LocalName is "body" or "section" or "article" or "div" or "main" or "td" or "th")
+        {
+            // Direct text and adjacent inline nodes form one paragraph between block children.
+            ParagraphBlock NewParagraph() => new ParagraphBlock(context) { Alignment = Alignment(container, context), RightToLeft = Direction(container) };
+            var flow = NewParagraph();
+            void Emit()
+            {
+                HtmlInput.Trim(flow);
+                if (flow.Runs.Any(run => run.Text.Length > 0 || run.Image != null)) model.Blocks.Add(flow);
+            }
+            Inline(container, ref flow, context, false, false, false, null, false, imageReader, blockReader: child =>
+            {
+                Emit();
+                ReadBlocks(container, model, context, imageReader, list, new[] { child });
+                flow = NewParagraph();
+            });
+            Emit();
+            return;
+        }
         foreach (INode node in nodes ?? parent.ChildNodes)
         {
             context.CheckCancellation();
@@ -111,6 +131,11 @@ internal static partial class EbookContent
             if (tag == "table")
             {
                 Attributes(e, context);
+                foreach (IElement caption in e.Children.Where(c => c.LocalName == "caption"))
+                {
+                    context.Report("Table.Caption", "The table caption is retained as content immediately before its table.");
+                    ReadBlocks(e, model, context, imageReader, nodes: new[] { caption });
+                }
                 var table = new TableBlock(context);
                 table.Width = CssLength(e, "width", context);
                 if (context.HtmlImport) table.WidthPercent = HtmlInput.Percent(e);
@@ -162,7 +187,9 @@ internal static partial class EbookContent
                         else
                         {
                             var p = new ParagraphBlock(context) { Alignment = Alignment(cell, context) };
-                            Inline(cell, ref p, context, false, false, false, null, false, imageReader); Trim(p); target.Paragraphs.Add(p);
+                            Inline(cell, ref p, context, false, false, false, null, false, imageReader);
+                            if (context.HtmlImport) HtmlInput.Trim(p); else Trim(p);
+                            target.Paragraphs.Add(p);
                         }
                         if (target.Paragraphs.Count == 0) target.Paragraphs.Add(new ParagraphBlock(context));
                         cells.Add(target);
@@ -219,7 +246,7 @@ internal static partial class EbookContent
             paragraph.Alignment = Alignment(e, context);
             paragraph.List = tag == "li" ? list?.Copy() : null;
             if (tag == "li" && e.HasAttribute("value")) context.Loss("Ebook.ListValue", "Per-item numbering overrides are not retained.");
-            if (!(tag is "p" or "pre" or "li" or "blockquote" || paragraph.HeadingLevel > 0)) context.Loss("Ebook.Block", "Unsupported ebook block formatting was flattened.");
+            if (!(tag is "caption" or "p" or "pre" or "li" or "blockquote" || paragraph.HeadingLevel > 0)) context.Loss("Ebook.Block", "Unsupported ebook block formatting was flattened.");
             bool emitted = false;
             Inline(e, ref paragraph, context, false, false, paragraph.IsCodeBlock, null, paragraph.IsCodeBlock, imageReader, blockReader: child =>
             {
@@ -286,7 +313,8 @@ internal static partial class EbookContent
             RunAppearance? appearance = null;
             if (context.HtmlImport && text.ParentElement is IElement parent)
                 appearance = new RunAppearance { FontFamily = HtmlInput.Css(parent, "font-family"), Underline = HtmlInput.Css(parent, "text-decoration") == "underline", Strike = HtmlInput.Css(parent, "text-decoration") == "line-through", Background = InlineBackground(parent) };
-            paragraph.Runs.Add(new TextRun(context, preserve ? text.Data : Collapse(text.Data), bold, italic, code, link, fontSize, color, appearance: appearance)); return;
+            paragraph.Runs.Add(new TextRun(context, preserve ? text.Data : Collapse(text.Data), bold, italic, code, link, fontSize, color, appearance: appearance)
+            { PreserveHtmlSpaces = context.HtmlImport && preserve }); return;
         }
         if (node is IElement e)
         {
@@ -301,8 +329,8 @@ internal static partial class EbookContent
             if (tag == "img")
             {
                 DocumentImage? image = imageReader?.Invoke(e);
-                if (image != null) paragraph.Runs.Add(new TextRun(context, "", image: image));
-                else { context.Loss("Image.Unsupported", "Unresolved or unsupported ebook images retain alternative text only."); paragraph.Runs.Add(new TextRun(context, e.GetAttribute("alt") ?? "")); }
+                if (image != null) paragraph.Runs.Add(new TextRun(context, "", link: link, image: image));
+                else { context.Loss("Image.Unsupported", "Unresolved or unsupported ebook images retain alternative text only."); paragraph.Runs.Add(new TextRun(context, e.GetAttribute("alt") ?? "", link: link)); }
                 return;
             }
             if (tag == "table") context.Loss("Ebook.NestedTable", "Nested tables are flattened.");
@@ -316,7 +344,7 @@ internal static partial class EbookContent
                     if (paragraph.Alignment != alignment) context.Loss("Ebook.CellAlignment", "Multiple cell paragraphs use the first paragraph's alignment.");
                 }
             }
-            if (!(tag is "p" or "pre" or "span" or "b" or "strong" or "i" or "em" or "code" or "a" or "td" or "th" or "li" or "blockquote" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6"))
+            if (!(context.HtmlImport && tag is "u" or "s" or "strike" or "mark") && !(tag is "caption" or "body" or "section" or "article" or "main" or "div" or "p" or "pre" or "span" or "b" or "strong" or "i" or "em" or "code" or "a" or "td" or "th" or "li" or "blockquote" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6"))
                 context.Loss("Ebook.InlineFormatting", "Unsupported inline formatting is flattened.");
             bold |= tag is "b" or "strong";
             string? weight = Css(e, "font-weight");

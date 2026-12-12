@@ -508,6 +508,28 @@ internal static partial class FixedLayout
                 top += line.Height;
             }
         }
+        // Use final positions after wrapping, field evaluation, story placement and table pagination.
+        if (ContentProfiles.ManagedFixedOutput(context, pdfOptionsForAllFormats: true))
+            foreach (FixedPage page in pages)
+                foreach (PositionedText placed in page.Text)
+                {
+                    if (placed.SourceRun is not TextRun run || placed.Text.Length == 0 || placed.Image != null || placed.Rotation != 0
+                        || placed.Visual != null || placed.NativeShape != null || placed.LogicalCarrier) continue;
+                    RunAppearance appearance = run.Appearance;
+                    bool ordinary = context.Destination == DocumentFormat.Pdf;
+                    if (!(ordinary || run.ControlDisplay) || !(appearance.Underline || appearance.Strike || appearance.Background != null)) continue;
+                    context.CheckCancellation();
+                    double advance = Measure(placed.Text, placed.Font, placed.Size);
+                    if (advance <= 0) continue;
+                    double thickness = Math.Max(0.5, placed.Size / 16);
+                    string ink = placed.Color ?? "000000";
+                    if (ordinary && appearance.Background != null)
+                        page.Shapes.Add(new FixedShape(placed.X, placed.Y - 0.85 * placed.Size, advance, 1.07 * placed.Size, appearance.Background));
+                    if (appearance.Underline)
+                        page.Shapes.Add(new FixedShape(placed.X, placed.Y + 0.1 * placed.Size, advance, 0, ink, thickness));
+                    if (ordinary && appearance.Strike)
+                        page.Shapes.Add(new FixedShape(placed.X, placed.Y - 0.29 * placed.Size, advance, 0, ink, thickness));
+                }
         context.PageCount = pages.Count;
         return pages;
 
@@ -1401,11 +1423,6 @@ internal static partial class FixedLayout
                     placed = placed.WithText(DocumentFields.Render(item.Field, model, destination.PageNumber, totalPages,
                         sectionTotals != null && sectionTotals.TryGetValue(sourceSettings, out int count) ? count : totalPages, context));
                 destination.Text.Add(placed);
-                if (placed.SourceRun is TextRun displayRun && displayRun.ControlDisplay && displayRun.Appearance.Underline && placed.Text.Length != 0 && !context.Typography.Enabled)
-                {
-                    double advance = Measure(placed.Text, placed.Font, placed.Size);
-                    if (advance > 0) destination.Shapes.Add(new FixedShape(placed.X, placed.Y + placed.Size * 0.1, advance, 0, placed.Color ?? "000000", Math.Max(0.5, placed.Size / 16)));
-                }
             }
         }
 
@@ -1790,7 +1807,7 @@ internal static partial class FixedLayout
                             if (item.Image != null) { characters.Add(item); continue; }
                             double position = item.X;
                             foreach (char c in item.Text)
-                            { characters.Add(new PositionedText(c.ToString(), position, item.Y, item.Size, item.Font, item.Color, link: item.Link)); position += Measure(c.ToString(), item.Font, item.Size); }
+                            { characters.Add(new PositionedText(c.ToString(), position, item.Y, item.Size, item.Font, item.Color, link: item.Link, sourceParagraph: item.SourceParagraph, sourceRun: item.SourceRun)); position += Measure(c.ToString(), item.Font, item.Size); }
                         }
                         line.Items.Clear(); line.Items.AddRange(characters);
                     }

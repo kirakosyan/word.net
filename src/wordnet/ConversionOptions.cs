@@ -18,6 +18,9 @@ public enum FidelityMode
 /// <summary>Conversion policy and resource bounds. Configure settings before concurrent use.</summary>
 public sealed class ConversionOptions
 {
+    /// <summary>Gets or sets optional diagnostic restrictions. Null uses the fidelity mode alone.</summary>
+    public ConversionLossPolicy? LossPolicy { get; set; }
+
     private int maximumBlocks = 131072, maximumRuns = 262144, maximumImagePlacements = 10000;
 
     /// <summary>Gets or sets the aggregate imported paragraph, table and note budget. Defaults to 131,072.

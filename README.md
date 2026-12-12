@@ -8,7 +8,7 @@
 
 **Document conversion and automation for .NET.** Create, edit and convert Word documents with local processing, bounded resource use and explicit fidelity diagnostics.
 
-**Version 1.6.3.** Use matching versions of `wordnet`, `wordnet.Fonts` and `wordnet.Ocr`. See the [patch notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.6.3.md) and [published releases](https://github.com/kirakosyan/word.net/releases). The [capability matrix](https://github.com/kirakosyan/word.net/blob/main/docs/roadmap-138-source-matrix.json) lists bounded feature combinations. The [1.6.2 fidelity measurements](https://github.com/kirakosyan/word.net/blob/main/docs/fidelity-1.6.2.md) record independent rendering differences. [Roadmap #138](https://github.com/kirakosyan/word.net/issues/138) tracks the remaining work.
+**Version 1.7.0.** Use matching versions of `wordnet`, `wordnet.Fonts` and `wordnet.Ocr`. See the [release notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.7.0.md) and [published releases](https://github.com/kirakosyan/word.net/releases). The [capability matrix](https://github.com/kirakosyan/word.net/blob/main/docs/roadmap-138-source-matrix.json) lists bounded feature combinations. The [1.6.2 fidelity measurements](https://github.com/kirakosyan/word.net/blob/main/docs/fidelity-1.6.2.md) record independent rendering differences. [Roadmap #138](https://github.com/kirakosyan/word.net/issues/138) tracks the remaining work.
 
 - Convert DOC and DOCX to and from PDF, Markdown, text, EPUB, MOBI, AZW3, HTML and RTF. Export Word documents to XPS.
 - Populate templates with mail-merge fields, repeated table rows, conditional content and caller-supplied images.
@@ -30,11 +30,12 @@ dotnet add package wordnet
 The public namespace is `WordNet`. NuGet package and assembly names use `wordnet`.
 The core package includes `wordnet.Fonts` and supports managed document export without native providers.
 
-| Package | Purpose |
-| --- | --- |
-| `wordnet` | Conversion, editing, templates and managed export |
-| `wordnet.Fonts` | Embedded open-license fonts; included automatically by `wordnet` |
-| `wordnet.Ocr` | Optional provider for all PDF input, English OCR, PNG previews and native typography |
+| Task | Core package | Additional requirements |
+| --- | --- | --- |
+| Create, edit and convert Word files, populate templates, read HTML or ODT | `wordnet` | Embedded Liberation, Carlito and Caladea fonts arrive through `wordnet.Fonts` |
+| Export PDF or XPS, render SVG previews, read DOTX and OTT templates | `wordnet` | See the format pairs below |
+| Read digital PDFs, render PNG previews or use native typography | `wordnet` | `wordnet.Ocr` |
+| Extract editable text from English printed scans | `wordnet` | `wordnet.Ocr`, local Tesseract 5 and `eng.traineddata` |
 
 For **all PDF input**, including digital PDFs, install the optional provider at the same version:
 
@@ -45,21 +46,30 @@ dotnet add package wordnet.Ocr
 This provider also supplies PNG previews and optional native typography. English OCR additionally requires a local Tesseract 5 library and `eng.traineddata`.
 See the [OCR setup guide](https://github.com/kirakosyan/word.net/blob/main/docs/interoperability.md) and [deployment requirements](https://github.com/kirakosyan/word.net/blob/main/docs/testing.md).
 
-## New in 1.6.3
+## New in 1.7.0
+
+- Build an invoice or a numbered two-page report from C# with margins, page breaks, headers, footers, page fields, links and fixed table widths.
+- [Inspect and control exports](https://github.com/kirakosyan/word.net/blob/main/docs/safe-export.md) with per-call diagnostic rules that also apply to the final writer.
+- Keep accepted rows, HTML captions, links, whitespace and Windows line endings consistent. Hidden HTML subtrees are omitted. Managed PDF paints single underlines, strikethrough and RGB highlighting on ordinary text.
+- Preview DOTX, ODT and OTT through the same layout used for PDF.
+
+## Previous versions
+
+### 1.6.3
 
 - PDF export omits hidden DOCX text, prints endnotes in first-reference order and ignores cached page-break markers.
 - Fixed tables, repeated headers and long footnotes follow the [measured Word cases](https://github.com/kirakosyan/word.net/blob/main/tests/wordnet.Conversion.Tests/Fixtures/PdfLayout/README.md). Binary DOC imports automatic footnotes and endnotes.
 - Editable DOCX retains table and cell theme fills, empty glossaries and nested inline controls in ordinary headers and footers.
 
-## Previous: 1.6.2
+### 1.6.2
 
 Preserve wrapped HTML/ebook lists, Word hyphens and Markdown character references. Accept inert EPUB chapter DOCTYPE declarations and bound HTML/Markdown parser work with cooperative cancellation. See the [patch notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.6.2.md) for fidelity diagnostics and limits.
 
-## Previous: 1.6.1
+### 1.6.1
 
 Fix resource amplification in document imports, with configurable block/run/image-placement limits and bounded PDF decoding. Ordinary multipage scanned PDFs and long text inputs remain supported. See the [patch notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.6.1.md) for admission behavior.
 
-## Previous: 1.6.0
+### 1.6.0
 
 - Bounded DOCX theme/table handling, typed-control ownership and creation, and selected fragment composition.
 - Explicit review displays and comparison options, deeper bounded reports, cross-tab placement and conservative table formulas.
@@ -69,7 +79,7 @@ Fix resource amplification in document imports, with configurable block/run/imag
 
 These are bounded profiles, not blanket support for arbitrary combinations. See the [1.6.0 release notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.6.0.md), [source matrix](https://github.com/kirakosyan/word.net/blob/main/docs/roadmap-138-source-matrix.json) and linked feature profiles before adopting them. Use matching versions of all three packages.
 
-## Previous: 1.5.0
+### 1.5.0
 
 - Improved DOCX defaults, paragraph marks, managed table sizing and footnote layout.
 - Typed custom-property fields, deterministic numeric/date pictures, bounded nested IF fields and STYLEREF running headers.
@@ -82,7 +92,7 @@ See the [1.5.0 release notes](https://github.com/kirakosyan/word.net/blob/main/d
 
 ## Quick start
 
-Convert a DOCX document to PDF and inspect any reported fidelity losses. Stage output before replacing an existing file:
+This .NET 8 or 10 example allows font substitution and blocks other warnings. It stages a PDF beside the destination before replacing the existing file.
 
 ```csharp
 using System;
@@ -98,7 +108,11 @@ var options = new ConversionOptions(
     FidelityMode.BestEffort,
     maximumInputBytes: 16 * 1024 * 1024,
     maximumOutputBytes: 32 * 1024 * 1024,
-    maximumPages: 100);
+    maximumPages: 100)
+{
+    LossPolicy = ConversionLossPolicy.AllowOnly("Font.Substituted")
+        .AlsoReject("Field.UnsupportedUsedCachedResult")
+};
 
 var converter = new WordConverter();
 ConversionResult result = await converter.ConvertAsync(
@@ -108,7 +122,12 @@ ConversionResult result = await converter.ConvertAsync(
 foreach (ConversionDiagnostic diagnostic in result.Diagnostics)
     Console.WriteLine($"{diagnostic.Code}: {diagnostic.Message}");
 
-File.WriteAllBytes("output.pdf", staged.ToArray());
+string output = Path.GetFullPath("output.pdf");
+string temporary = Path.Combine(Path.GetDirectoryName(output)!, Path.GetRandomFileName());
+using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+    staged.WriteTo(file);
+try { File.Move(temporary, output, overwrite: true); }
+finally { File.Delete(temporary); }
 ```
 
 Strict mode is the default and rejects detected unsupported features before copying output. Best effort retains supported content and reports losses. Lenient mode additionally approximates documented layout problems. Malformed input, resource limits, cancellation and I/O errors can still fail in every mode.
@@ -128,8 +147,16 @@ using System.IO;
 using WordNet;
 
 WordDocument document = WordDocument.Create();
-document.AddParagraph("Quarterly report", headingLevel: 1);
+document.SetPageMargins(60, 72, 60, 72);
+document.SetHeader(new[] { new DocumentText("Quarterly report") });
+document.SetFooter(new[] { new DocumentText("Page "), DocumentText.PageNumber(),
+    new DocumentText(" of "), DocumentText.PageCount() });
+document.AddParagraph("Summary", headingLevel: 1);
 document.AddParagraph("Completed 18 projects this quarter.");
+document.AddPageBreak();
+document.AddFixedTable(new[] { new[] { "Region", "Projects" }, new[] { "North", "18" } },
+    new[] { 250d, 140d }, firstRowIsHeader: true);
+document.AddParagraph(new[] { DocumentText.Hyperlink("Project site", "https://example.org/projects") });
 
 using var output = new MemoryStream();
 document.Save(output, DocumentFormat.Docx);
@@ -142,7 +169,7 @@ From a source checkout, one command generates a complete invoice and a two-secti
 dotnet run --project examples/WordNet.Automation -c Release -- artifacts/automation-sample
 ```
 
-The invoice includes repeated line items, a caller-provided logo, optional payment terms and totals calculated in application code. The report includes a summary table, header/footer and page fields refreshed during PDF layout. Both recipes print load, edit and save diagnostics and stage conversions before replacing files.
+The sample also writes `created-invoice` and `created-report` as both DOCX and PDF using only C# inputs. The template invoice includes repeated line items, a caller-provided logo, optional payment terms and totals calculated in application code. The report includes a summary table, header/footer and page fields refreshed during PDF layout. Both recipes print load, edit and save diagnostics and stage conversions before replacing files.
 
 See the [recipe instructions](https://github.com/kirakosyan/word.net/blob/main/examples/WordNet.Automation/README.md) and [editing and template guide](https://github.com/kirakosyan/word.net/blob/main/docs/editing-and-templates.md) for syntax, limits and expected losses.
 
@@ -176,7 +203,7 @@ Templates use caller-supplied data and images. They do not execute arbitrary cod
 
 ## Supported formats
 
-Each earlier bidirectional exchange below works with both DOC and DOCX. ODT exchanges with DOCX and exports directly to PDF; HTML also exports directly to PDF. Other pairs require DOC or DOCX on one side. XPS is output-only.
+Word means DOC and DOCX. `WordConverter.CanPreview(format)` identifies inputs with a document reader. Preview and editing sessions accept those formats subject to provider and content requirements. Check `converter.CanConvert(from, to)` for direct conversion pairs. XPS is output-only.
 
 | Format | Implemented profile |
 | --- | --- |
@@ -189,6 +216,8 @@ Each earlier bidirectional exchange below works with both DOC and DOCX. ODT exch
 | MOBI / AZW3 ↔ Word | Unencrypted MOBI 6 and standalone KF8 profiles; no DRM or hybrid containers |
 | Word → XPS | Positioned text, embedded fonts, raster images and shared fixed-page layout |
 | DOCX ↔ ODT | Bounded ODF 1.3 text/styles/lists/masters/tables/inline PNG/JPEG; explicit feature/style losses |
+| DOTX ↔ DOCX / ODT / OTT | Bounded Word template content. DOTX also exports directly to PDF and XPS |
+| OTT ↔ ODT / DOCX | Bounded ODF template content. OTT also exports directly to PDF |
 | HTML / ODT → PDF | Direct bounded reader-to-layout pipeline; supported text, lists, tables, images and page settings |
 
 The shared layout profile includes section geometry, wrapping and pagination, table widths/merges/repeated headers, bounded drawings, notes and page fields. Optional profiles cover Arabic typography, semantic PDF/UA and previews. These capabilities have specific combination and fidelity limits.
@@ -278,7 +307,7 @@ Linux requires Tesseract, fontconfig and the documented fonts. Run Framework tes
 | [Comparison harness](https://github.com/kirakosyan/word.net/blob/main/docs/comparison.md) | Reproducible corpus and optional licensed reference comparisons |
 | [Initial 1.5.0 fidelity measurements](https://github.com/kirakosyan/word.net/blob/main/docs/fidelity-138-initial.md) | Released-source/public-package measurements, retained failures and outstanding controls |
 | [Implementation plan](https://github.com/kirakosyan/word.net/blob/main/docs/implementation-plan.md) | Delivered work and remaining scope |
-| [Release notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.6.2.md) | Version scope, qualification and publication gates |
+| [Release notes](https://github.com/kirakosyan/word.net/blob/main/docs/releases/1.7.0.md) | Version scope, qualification and publication gates |
 | [Release procedure](https://github.com/kirakosyan/word.net/blob/main/docs/releasing.md) | Package qualification and manual publishing |
 | [Contributing](https://github.com/kirakosyan/word.net/blob/main/AGENTS.md) | Engineering and validation requirements |
 

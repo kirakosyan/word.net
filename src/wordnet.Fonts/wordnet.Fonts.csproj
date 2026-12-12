@@ -3,15 +3,16 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <AssemblyName>wordnet.Fonts</AssemblyName>
     <RootNamespace>WordNet.Fonts</RootNamespace>
-    <Version>1.6.3</Version>
+    <Version>1.7.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <RepositoryUrl>https://github.com/kirakosyan/word.net</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageId>wordnet.Fonts</PackageId>
-    <Description>OFL-licensed Liberation, Carlito and Caladea fallback font resources for wordnet.</Description>
-    <PackageReleaseNotes>Honor hidden text during DOCX-to-PDF export, print endnotes in reference order and ignore cached page-break markers. Includes fixed-table, footnote, theme-fill and content-control improvements. See the 1.6.3 release notes.</PackageReleaseNotes>
+    <Description>Embedded Liberation, Carlito and Caladea fonts for reproducible document layout in wordnet. Automatically installed with the wordnet .NET library. Includes SIL Open Font License texts and font provenance.</Description>
+    <PackageTags>wordnet;fonts;liberation;carlito;caladea;ofl;pdf;dotnet</PackageTags>
+    <PackageReleaseNotes>Companion fonts for wordnet 1.7.0. Font files and licenses are unchanged. Install wordnet to use these resources automatically.</PackageReleaseNotes>
     <PackageLicenseExpression>MIT AND OFL-1.1</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

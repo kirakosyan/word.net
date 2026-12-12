@@ -46,7 +46,15 @@ Configure options/collections before concurrent calls. Input/output staging, cal
 stream ownership, Strict losses and cancellation contracts remain. Native calls have
 cooperative checkpoints; host isolation supplies hard deadlines and RSS limits.
 
+## 1.7.0 import and preview changes
+
+`WordConverter.CanPreview` and editing sessions use the same reader list, including DOTX, ODT and OTT. SVG uses managed layout. PNG requires `wordnet.Ocr`. Direct conversion still uses the [format pair table](../README.md#supported-formats). Managed, untagged PDF 1.7 draws single underline, strike and RGB run shading on ordinary horizontal text, including wrapped lines and cells. Native typography, tagged/archive combinations and XPS retain their separate limits.
+
+A DOCX HYPERLINK field with an absolute HTTP, HTTPS or mailto address may carry a simple bookmark switch with up to 256 letters, digits, underscores, hyphens or periods. An external address keeps its fragment. Ambiguous targets and local-only HYPERLINK fields receive a link loss. Ordinary internal Word hyperlink anchors remain separate. The accepted-state reader removes deleted rows before indexing surviving headers and cells. Deletion with vertical merges or protected row controls fails explicitly.
+
 ## Safe HTML input
+
+HTML `hidden`, `display:none`, and `visibility:hidden` or `collapse` omit subtrees before normal content mapping. Conflicting overrides and unsupported visibility selectors can stop conversion. These rules cover the simple CSS profile only. Supply a sanitized visible copy for private material. The importer does not compute a full browser cascade. Direct container text shares paragraph styling, white-space preservation includes inline and table-cell boundaries, linked images keep their target, and each caption becomes content immediately before its table.
 
 `HtmlInputOptions.Images` maps exact, case-sensitive resource names to copied
 `TemplateImage` values. Data PNG/JPEG base64 images are also accepted. Other images

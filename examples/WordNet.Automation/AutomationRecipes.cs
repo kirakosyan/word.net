@@ -10,6 +10,43 @@ namespace WordNet.Examples;
 // Shared with the regression suite: the runnable recipes exercise only public APIs.
 internal static class AutomationRecipes
 {
+    private static readonly double[] ColumnWidths = { 245, 70, 130 };
+    private static readonly string[][] InvoiceRows =
+    {
+        new[] { "Description", "Hours", "Amount (EUR)" },
+        new[] { "Consulting", "2", "240.00" },
+        new[] { "Support", "1", "25.00" }
+    };
+
+    internal static WordDocument CreateInvoice(CancellationToken token)
+    {
+        WordDocument document = WordDocument.Create();
+        document.SetPageMargins(54, 70, 54, 70, token);
+        document.SetHeader(new[] { new DocumentText("Northwind Studio") }, token);
+        document.AddParagraph("Invoice 1042", headingLevel: 1, cancellationToken: token);
+        document.AddFixedTable(InvoiceRows, ColumnWidths, firstRowIsHeader: true, cancellationToken: token);
+        document.AddParagraph("Total EUR 265.00", new TextFormatting { Bold = true }, cancellationToken: token);
+        document.AddParagraph(new[] { DocumentText.Hyperlink("Payment terms", "https://example.org/terms#payment",
+            new TextFormatting { Color = "164F90", Underline = true }) }, cancellationToken: token);
+        return document;
+    }
+
+    internal static WordDocument CreateReport(CancellationToken token)
+    {
+        WordDocument document = WordDocument.Create();
+        document.SetPageMargins(60, 72, 60, 72, token);
+        document.SetHeader(new[] { new DocumentText("Quarterly report", new TextFormatting { Bold = true }) }, token);
+        document.SetFooter(new[] { new DocumentText("Page "), DocumentText.PageNumber(),
+            new DocumentText(" of "), DocumentText.PageCount() }, token);
+        document.AddParagraph("Summary", headingLevel: 1, cancellationToken: token);
+        document.AddParagraph("Three hours billed in June.", cancellationToken: token);
+        document.AddPageBreak(token);
+        document.AddParagraph("Forecast", headingLevel: 1, cancellationToken: token);
+        document.AddParagraph(new[] { new DocumentText("Previous estimate", new TextFormatting { Strikethrough = true }),
+            new DocumentText("  Four hours in July", new TextFormatting { HighlightColor = "FFF2AB" }) }, cancellationToken: token);
+        return document;
+    }
+
     internal static ConversionOptions Options() => new ConversionOptions(FidelityMode.BestEffort)
     { Clock = () => new DateTimeOffset(2026, 10, 19, 12, 0, 0, TimeSpan.Zero) };
 

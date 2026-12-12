@@ -1,5 +1,9 @@
 # wordnet implementation and delivery status
 
+## 1.7.0 export and authoring
+
+The [1.7.0 source profile](releases/1.7.0.md) adds a per-conversion loss policy, explicit inspection coverage, typed creation APIs, managed text decorations and template previews. [Regression coverage](testing.md#170-export-and-authoring) checks the reported content losses with authored inputs. The [export guide](safe-export.md) covers review decisions and file replacement. Publication and exact-commit evidence are tracked separately in the [release record](https://github.com/kirakosyan/word.net/releases/tag/v1.7.0). Roadmaps #32 and #138 retain their independent acceptance requirements.
+
 ## 1.6.3 Word to PDF patch
 
 Managed PDF export resolves hidden DOCX run formatting before layout, orders endnotes by their first body reference and repaginates documents containing cached page-break markers. The patch includes the previously merged table, note, theme and glossary work described below. [Release notes](releases/1.6.3.md)

@@ -4,6 +4,12 @@ Version 1.6.2 ships the bounded fragment, report and inspection APIs below. The
 [capability matrix](roadmap-138-source-matrix.json) lists the admitted owners,
 field policies and output combinations for each profile.
 
+## Create a report without a template
+
+[CreateInvoice and CreateReport](../examples/WordNet.Automation/AutomationRecipes.cs) build complete documents from C# inputs. `SetPageMargins(left, top, right, bottom)` uses points in the final section. `SetHeader` and `SetFooter` replace one default story with a paragraph. First-page and even-page variants remain separate. `DocumentText.PageNumber()` and `PageCount()` emit editable PAGE and NUMPAGES fields with provisional caches of 1. PDF layout computes the displayed values.
+
+`AddPageBreak()` appends a page break in its own paragraph. `AddFixedTable` requires rectangular string rows and positive point widths that fit the current column, rounded to twips. `DocumentText.Hyperlink` accepts absolute HTTP, HTTPS or mailto targets. `TextFormatting.Strikethrough`, `Underline` and six-digit `HighlightColor` produce editable run properties and ordinary managed PDF marks. CR, LF and CRLF each become one soft line break in the export copy, including CRLF split between adjacent text runs. The original session and UTF-16 edit offsets remain unchanged.
+
 ## 1.5.0 roadmap #102 delivery
 
 The [release notes](releases/1.5.0.md), [capability matrix](roadmap-102-capability-matrix.json)

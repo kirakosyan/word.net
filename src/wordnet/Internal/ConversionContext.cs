@@ -65,6 +65,15 @@ internal sealed class ConversionContext
     internal DiagnosticPhase Phase { get; set; }
     internal SourceLocation Location { get; set; } = new SourceLocation("document", "/");
     internal bool Inspecting { get; set; }
+    private readonly ConversionLossPolicy? policy;
+    internal List<string> PolicyRejections { get; } = new List<string>();
+
+    private void Enforce(string code, DiagnosticSeverity severity)
+    {
+        if (policy?.Blocks(code, severity) != true) return;
+        if (!Inspecting) throw new NotSupportedException("Policy.Rejected: The conversion policy blocks " + code + ".");
+        if (!PolicyRejections.Contains(code)) PolicyRejections.Add(code);
+    }
     internal bool Editing { get; set; }
     internal bool TemplateExchange { get; set; }
     internal bool PreserveReview { get; set; }
@@ -168,6 +177,7 @@ internal sealed class ConversionContext
     internal ConversionContext(ConversionOptions options, CancellationToken cancellationToken)
     {
         Options = options;
+        policy = options.LossPolicy;
         maximumBlocks = options.MaximumBlocks;
         maximumRuns = options.MaximumRuns;
         maximumImagePlacements = options.MaximumImagePlacements;
@@ -212,6 +222,7 @@ internal sealed class ConversionContext
 
     internal void Report(string code, string message, DiagnosticSeverity severity = DiagnosticSeverity.Info)
     {
+        Enforce(code, severity);
         if (!codes.TryGetValue(code, out ConversionDiagnostic? existing))
         {
             var diagnostic = new ConversionDiagnostic(code, message, severity);
@@ -225,6 +236,7 @@ internal sealed class ConversionContext
     internal void Inherit(ConversionDiagnostic source)
     {
         CheckCancellation();
+        Enforce(source.Code, source.Severity);
         if (source.Severity == DiagnosticSeverity.Warning)
         {
             HasStrictRejection = true;

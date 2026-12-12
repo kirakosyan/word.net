@@ -456,6 +456,7 @@ internal sealed class TextRun
 {
     internal int? TypedControlId { get; set; }
     internal bool ControlDisplay { get; set; }
+    internal bool PreserveHtmlSpaces { get; set; }
     internal ControlGlyph? ControlGlyph { get; set; }
     // Captured only for a directly owned source run in an opted-in preview.
     // Rebuilt or coalesced runs deliberately do not inherit this identity.

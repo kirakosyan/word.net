@@ -283,7 +283,7 @@ public sealed partial class WordDocument
             {
                 Node();
                 if (value == null) throw new ArgumentException("Control.Content: Text values cannot be null.", nameof(runs));
-                if (value.Image != null || value.Text.Contains('\f') || value.Text.Contains('\v')) throw new NotSupportedException("Control.ProtectedOwner: Rich controls accept text and soft breaks only, without images or structural breaks.");
+                if (value.Image != null || value.Field != null || value.LinkTarget != null || value.Text.Contains('\f') || value.Text.Contains('\v')) throw new NotSupportedException("Control.ProtectedOwner: Rich controls accept text and soft breaks only, without images or structural breaks.");
                 characters = checked(characters + value.Text.Length + (value.Formatting.FontFamily?.Length ?? 0)); Check();
                 ControlValues.CheckText(value.Text, context); yield return value;
             }

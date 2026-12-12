@@ -18,6 +18,10 @@ public sealed class TextFormatting
     public bool Italic { get; set; }
     /// <summary>Gets or sets underline.</summary>
     public bool Underline { get; set; }
+    /// <summary>Gets or sets single strikethrough.</summary>
+    public bool Strikethrough { get; set; }
+    /// <summary>Gets or sets six-digit RGB run shading, or null for no highlight.</summary>
+    public string? HighlightColor { get; set; }
     /// <summary>Gets or sets the requested font family, or null for the document default.</summary>
     public string? FontFamily { get; set; }
     /// <summary>Gets or sets a positive font size in points, or null for the default.</summary>
@@ -84,6 +88,27 @@ public sealed class DocumentText
     { Text = text ?? throw new ArgumentNullException(nameof(text)); this.formatting = formatting?.Copy() ?? new TextFormatting(); }
     /// <summary>Creates an inline-image value.</summary>
     public DocumentText(TemplateImage image) : this("") { Image = image ?? throw new ArgumentNullException(nameof(image)); }
+    /// <summary>Creates a link with a literal label and an absolute HTTP, HTTPS or mailto target.</summary>
+    public static DocumentText Hyperlink(string text, string target, TextFormatting? formatting = null)
+    {
+        Guard.NotNull(target, nameof(target));
+        if (string.IsNullOrEmpty(text)) throw new ArgumentException("Supply visible link text.", nameof(text));
+        if (target.Length > 4096 || target.Any(char.IsControl) || !Uri.TryCreate(target, UriKind.Absolute, out Uri? uri)
+            || uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeMailto)
+            throw new ArgumentException("Supply an absolute HTTP, HTTPS or mailto link within 4096 characters.", nameof(target));
+        return new DocumentText(text, formatting) { LinkTarget = target };
+    }
+
+    /// <summary>Creates a PAGE field with a provisional editable cache of 1. Fixed layout computes its displayed number.</summary>
+    public static DocumentText PageNumber(TextFormatting? formatting = null) => new DocumentText("1", formatting) { Field = "PAGE" };
+
+    /// <summary>Creates a NUMPAGES field with a provisional editable cache of 1. Fixed layout computes the total.</summary>
+    public static DocumentText PageCount(TextFormatting? formatting = null) => new DocumentText("1", formatting) { Field = "NUMPAGES" };
+
+    /// <summary>Gets the hyperlink target, or null for an unlinked run.</summary>
+    public string? LinkTarget { get; internal set; }
+    /// <summary>Gets PAGE or NUMPAGES for a simple page field, otherwise null.</summary>
+    public string? Field { get; internal set; }
     /// <summary>Gets the text.</summary>
     public string Text { get; }
     /// <summary>Gets a copy of the appearance.</summary>

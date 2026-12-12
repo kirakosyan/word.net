@@ -235,6 +235,9 @@ internal sealed partial class DocxReader
     {
         XElement[] markers = properties?.Elements().Where(e => e.Name == W + "ins" || e.Name == W + "del" || e.Name == W + "moveFrom" || e.Name == W + "moveTo").ToArray() ?? Array.Empty<XElement>();
         if (markers.Length == 0) return null;
+        if (markers.Length != 1 || markers[0].HasElements) throw new InvalidDataException("Review.Structure: Invalid structural marker.");
+        if (kind == "row" && markers[0].Name != W + "ins" && markers[0].Name != W + "del")
+            throw new NotSupportedException("Review.Structure: Moved rows cannot be safely represented.");
         if (!context.PreserveReview)
         {
             context.Loss("Revisions.Accepted", "Structural revision marks are omitted in the accepted-state conversion profile.");
@@ -243,7 +246,6 @@ internal sealed partial class DocxReader
         XElement? owner = kind == "paragraph" ? properties?.Parent?.Parent : properties?.Parent;
         bool bodyOwner = kind == "paragraph" ? owner?.Parent?.Name == W + "body" : owner?.Parent?.Parent?.Name == W + "body";
         if (!bodyOwner) throw new NotSupportedException("Review.Unsupported: Structural revisions require top-level body paragraphs or simple body table rows; story and nested owners are unsupported.");
-        if (markers.Length != 1 || markers[0].HasElements) throw new InvalidDataException("Review.Structure: Invalid structural marker.");
         ReviewRecord record = ReviewMetadata(markers[0]); record.Structure = kind;
         if (record.MoveSide.Length != 0)
         {

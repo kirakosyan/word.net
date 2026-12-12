@@ -43,12 +43,21 @@ internal static class HtmlInput
             {
                 if (string.IsNullOrWhiteSpace(piece)) continue;
                 int brace = piece.IndexOf('{');
-                if (brace < 0 || piece.IndexOf('{', brace + 1) >= 0 || piece.Contains('@')) { CssLoss(context); continue; }
+                if (brace < 0 || piece.IndexOf('{', brace + 1) >= 0 || piece.Contains('@'))
+                {
+                    string unsupported = piece.ToLowerInvariant();
+                    if (unsupported.Contains("visibility") || unsupported.Contains("display")) throw VisibilityError();
+                    CssLoss(context); continue;
+                }
                 var values = Declarations(piece.Substring(brace + 1), context);
                 foreach (string selector in piece.Substring(0, brace).Split(','))
                 {
                     string key = selector.Trim();
-                    if (!Selector(key, null, out int specificity)) { CssLoss(context); continue; }
+                    if (!Selector(key, null, out int specificity))
+                    {
+                        if (values.Any(d => d.Name is "display" or "visibility")) throw VisibilityError();
+                        CssLoss(context); continue;
+                    }
                     if (rules.Count >= 1024) throw new InvalidDataException("Limit.HtmlCss: Too many CSS rules.");
                     rules.Add(new Rule { Selector = key, Specificity = specificity, Values = values });
                 }
@@ -56,6 +65,7 @@ internal static class HtmlInput
         }
         if ((long)rules.Count * nodes.Count > 2000000) throw new InvalidDataException("Limit.HtmlCss: CSS matching work exceeds its bound.");
         var computed = new Dictionary<IElement, Dictionary<string, string>>();
+        var suppressed = new Dictionary<IElement, bool>();
         foreach (IElement element in nodes)
         {
             context.CheckCancellation();
@@ -64,12 +74,34 @@ internal static class HtmlInput
             foreach (Rule rule in rules)
                 if (Selector(rule.Selector, element, out _)) Apply(rule.Values, rule.Specificity);
             Apply(Declarations(Comments(element.GetAttribute("style") ?? "", context), context), 1000000);
+            string? display = winners.TryGetValue("display", out var displayWinner) ? displayWinner.Value.ToLowerInvariant() : null;
+            string? visibility = winners.TryGetValue("visibility", out var visibilityWinner) ? visibilityWinner.Value.ToLowerInvariant() : null;
+            if (element.ParentElement != null && suppressed.TryGetValue(element.ParentElement, out bool ancestorRemoved))
+            {
+                if (!ancestorRemoved && visibility is "visible" or "initial") throw VisibilityError();
+                suppressed.Add(element, ancestorRemoved || display == "none" || element.HasAttribute("hidden"));
+                continue;
+            }
+            bool hidden = element.HasAttribute("hidden");
+            if (hidden && display is not (null or "none") || visibility is not (null or "visible" or "inherit" or "initial" or "unset" or "hidden" or "collapse"))
+                throw VisibilityError();
+            if (hidden || display == "none" || visibility is "hidden" or "collapse")
+            {
+                context.Report("Html.HiddenContent", "A hidden HTML subtree was omitted before importing text, links or images.");
+                suppressed.Add(element, hidden || display == "none");
+                if (element == document.DocumentElement || element == document.Body) element.TextContent = "";
+                else element.Remove();
+                continue;
+            }
+            winners.Remove("visibility");
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var pair in inherited)
                 if (Inherited(pair.Key)) values[pair.Key] = pair.Value;
             if (element.LocalName is "b" or "strong") values["font-weight"] = "bold";
             if (element.LocalName is "i" or "em") values["font-style"] = "italic";
             if (element.LocalName == "u") values["text-decoration"] = "underline";
+            if (element.LocalName is "s" or "strike") values["text-decoration"] = "line-through";
+            if (element.LocalName == "mark") values["background-color"] = "#ffff00";
             if (element.LocalName == "pre") values["white-space"] = "pre";
             double parentSize = inherited.TryGetValue("font-size", out string? previous) ? Points(previous) ?? 12 : 12;
             foreach (var pair in winners.OrderBy(p => p.Key == "font-size" ? 0 : 1))
@@ -150,9 +182,14 @@ internal static class HtmlInput
             if (string.IsNullOrWhiteSpace(declaration)) continue;
             int colon = declaration.IndexOf(':'); if (colon < 1) { CssLoss(context); continue; }
             string name = declaration.Substring(0, colon).Trim().ToLowerInvariant(), text = declaration.Substring(colon + 1).Trim();
-            bool important = text.EndsWith("!important", StringComparison.OrdinalIgnoreCase);
-            if (important) text = text.Substring(0, text.Length - 10).TrimEnd();
-            if (text.Length > 4096 || HasAny(text, "(){}@\\")) { CssLoss(context); continue; }
+            int bang = text.LastIndexOf('!');
+            bool important = bang >= 0 && text.Substring(bang + 1).TrimStart().Equals("important", StringComparison.OrdinalIgnoreCase);
+            if (important) text = text.Substring(0, bang).TrimEnd();
+            if (text.Length > 4096 || HasAny(text, "(){}@\\"))
+            {
+                if (name is "display" or "visibility") throw VisibilityError();
+                CssLoss(context); continue;
+            }
             if (result.Count >= 256) throw new InvalidDataException("Limit.HtmlCss: Too many declarations in a rule.");
             result.Add((name, text, important));
         }
@@ -184,6 +221,9 @@ internal static class HtmlInput
     }
 
     private static bool HasAny(string value, string characters) => value.Any(c => characters.Contains(c));
+
+    private static NotSupportedException VisibilityError() => new NotSupportedException(
+        "Html.Visibility: Cannot safely resolve visibility rules or overrides for this content.");
 
     private static bool Inherited(string name) => name is "font-size" or "font-family" or "font-weight" or "font-style" or "color" or "text-align" or "white-space" or "text-decoration";
     private static void CssLoss(ConversionContext context) => context.Loss("Html.Css", "CSS outside simple selectors and the documented font, whitespace, alignment and table/image dimension profile is not retained.");
@@ -232,14 +272,14 @@ internal static class HtmlInput
         for (int i = 0; i < paragraph.Runs.Count; i++)
         {
             TextRun run = paragraph.Runs[i]; string value = run.Text;
-            if (run.Image != null) { start = false; space = false; continue; }
+            if (run.Image != null || run.PreserveHtmlSpaces) { start = false; space = false; continue; }
             if (start || space) value = value.TrimStart(' ');
             if (value.Length == 0) { paragraph.Runs[i] = run.WithText(value); continue; }
             start = false; space = value[value.Length - 1] == ' '; paragraph.Runs[i] = run.WithText(value);
         }
         for (int i = paragraph.Runs.Count - 1; i >= 0; i--)
         {
-            TextRun run = paragraph.Runs[i]; if (run.Image != null) break;
+            TextRun run = paragraph.Runs[i]; if (run.Image != null || run.PreserveHtmlSpaces) break;
             string value = run.Text.TrimEnd(' '); paragraph.Runs[i] = run.WithText(value); if (value.Length > 0) break;
         }
     }

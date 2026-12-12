@@ -66,8 +66,7 @@ public sealed partial class WordConverter
     {
         DocumentModel model = ReadDocument(input, from, context);
         var paragraphs = model.Paragraphs.Distinct().ToArray();
-        var blocks = model.AllBlocks.SelectMany(Expand).Distinct().ToArray();
-        var features = new DocumentFeatures(paragraphs.Length, blocks.OfType<TableBlock>().Count(),
+        var features = new DocumentFeatures(paragraphs.Length, model.Tables.Count(),
             paragraphs.Sum(p => p.Runs.Count(r => r.Image != null)), paragraphs.Sum(p => p.Runs.Count(r => r.FieldInstruction != null)),
             paragraphs.Count(p => p.List != null));
         int characters = model.CharacterCount;
@@ -81,13 +80,7 @@ public sealed partial class WordConverter
         }
         context.CheckCancellation();
         return new DocumentInspection(input.Length, characters, features, context.Result(0), layout, context.HasStrictRejection,
-            context.ArchiveEntryCount, context.DeclaredExpandedBytes, context.ImagePixels);
-
-        static System.Collections.Generic.IEnumerable<DocumentBlock> Expand(DocumentBlock block)
-        {
-            yield return block;
-            if (block is TableBlock table)
-                foreach (DocumentBlock child in table.Rows.SelectMany(r => r).SelectMany(c => c.Content).SelectMany(Expand)) yield return child;
-        }
+            context.ArchiveEntryCount, context.DeclaredExpandedBytes, context.ImagePixels, context.PolicyRejections.AsReadOnly(),
+            from, to, paragraphs.Sum(p => p.Runs.Count(r => r.Link != null)));
     }
 }

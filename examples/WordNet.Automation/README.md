@@ -1,7 +1,6 @@
 # Invoice and report automation recipes
 
-The sample builds against the checkout. Its managed recipes are available in the
-[1.6.2 release](https://github.com/kirakosyan/word.net/releases/tag/v1.6.2).
+The 1.7.0 [CreateInvoice and CreateReport examples](AutomationRecipes.cs) create a fixed-width invoice and numbered two-page report without loading templates. Run the program to write `created-invoice.docx`, `created-invoice.pdf`, `created-report.docx` and `created-report.pdf` alongside the existing template examples. The regression suite validates the editable files and checks PDF page numbers and links.
 
 <a id="p3-customer-statement--merged-source"></a>
 ## P3 customer statement
